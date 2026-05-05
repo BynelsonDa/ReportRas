@@ -1,0 +1,49 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: qa-reports
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/qa_reports_db
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 500MB
+      max-request-size: 500MB
+
+# JWT
+app:
+  jwt:
+    secret: ${JWT_SECRET:qa-reports-secret-key-royalnet-2026-very-long-secure-string}
+    expiration-ms: 86400000   # 24 horas
+
+# Google Drive
+google:
+  drive:
+    credentials-path: ${GOOGLE_CREDENTIALS_PATH:classpath:google-credentials.json}
+    # ID de la carpeta raíz en Drive donde se guardarán los archivos QA
+    root-folder-id: ${GOOGLE_DRIVE_ROOT_FOLDER_ID:your-drive-folder-id}
+
+# CORS (ajustar al host del frontend)
+cors:
+  allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+
+logging:
+  level:
+    com.royalnet.qareports: DEBUG
+    org.springframework.security: INFO
