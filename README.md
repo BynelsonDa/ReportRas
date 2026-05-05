@@ -1,4 +1,4 @@
-# QA Reports Backend — ROYALNET Telecomunicaciones
+# QA Reports Backend 
 
 Backend REST API construido con **Spring Boot 3.2** + **PostgreSQL** + **JWT** + **Google Drive API**.
 
