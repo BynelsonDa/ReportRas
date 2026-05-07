@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reporte de Gaps — Frontend QA Reports</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:    #185FA5;
+      --green:   #1F8A5B;
+      --red:     #C0392B;
+      --amber:   #C58A1A;
+      --gray:    #6B7280;
+      --light:   #F3F6FA;
+      --border:  #E2E8F0;
+      --text:    #1A202C;
+      --muted:   #64748B;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      background: #fff;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* ── COVER ── */
+    .cover {
+      background: linear-gradient(135deg, #0f2744 0%, #185FA5 60%, #1a6eb5 100%);
+      color: #fff;
+      padding: 64px 56px 48px;
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cover-badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+    .cover h1 {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 10px;
+    }
+    .cover p {
+      font-size: 14px;
+      opacity: 0.8;
+      max-width: 520px;
+    }
+    .cover-meta {
+      display: flex;
+      gap: 32px;
+      margin-top: 36px;
+      font-size: 12px;
+      opacity: 0.75;
+    }
+    .cover-meta span strong {
+      display: block;
+      color: #fff;
+      opacity: 1;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    /* ── LAYOUT ── */
+    .content {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 48px 64px;
+    }
+
+    /* ── SUMMARY CARDS ── */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin: 36px 0;
+    }
+    .summary-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 16px;
+      text-align: center;
+    }
+    .summary-card .num {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .summary-card .label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .num.red    { color: var(--red); }
+    .num.amber  { color: var(--amber); }
+    .num.blue   { color: var(--blue); }
+    .num.green  { color: var(--green); }
+
+    /* ── SECTION HEADERS ── */
+    .section {
+      margin-top: 44px;
+    }
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      border-left: 4px solid var(--blue);
+      padding-left: 12px;
+      margin-bottom: 20px;
+    }
+
+    /* ── PRIORITY TABLE ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    thead th {
+      background: var(--light);
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 2px solid var(--border);
+    }
+    tbody td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #FAFBFD; }
+
+    /* ── BADGES ── */
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-red    { background: #FEE2E2; color: #991B1B; }
+    .badge-amber  { background: #FEF3C7; color: #92400E; }
+    .badge-blue   { background: #DBEAFE; color: #1E40AF; }
+    .badge-green  { background: #D1FAE5; color: #065F46; }
+    .badge-gray   { background: #F1F5F9; color: #475569; }
+
+    /* ── MISMATCH BLOCK ── */
+    .mismatch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 4px;
+    }
+    .mismatch-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .mismatch-card .mc-header {
+      background: var(--light);
+      padding: 8px 14px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .mismatch-card .mc-body {
+      padding: 12px 14px;
+    }
+    .mismatch-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 7px;
+      font-size: 12.5px;
+    }
+    .mismatch-row:last-child { margin-bottom: 0; }
+    .arrow { color: var(--muted); font-size: 12px; }
+    .code  { font-family: 'Courier New', monospace; font-size: 11.5px; background: #F1F5F9; padding: 1px 5px; border-radius: 3px; }
+
+    /* ── EFFORT TABLE ── */
+    .effort-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .effort-track {
+      flex: 1;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .effort-fill {
+      height: 100%;
+      border-radius: 3px;
+    }
+
+    /* ── ROADMAP ── */
+    .roadmap {
+      margin-top: 8px;
+    }
+    .roadmap-item {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 0;
+    }
+    .roadmap-item:last-child .rm-line { display: none; }
+    .rm-left {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 32px;
+      flex-shrink: 0;
+    }
+    .rm-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .rm-line {
+      width: 2px;
+      flex: 1;
+      background: var(--border);
+      margin: 4px 0;
+      min-height: 24px;
+    }
+    .rm-body {
+      padding-bottom: 24px;
+      flex: 1;
+    }
+    .rm-title {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 4px;
+      padding-top: 4px;
+    }
+    .rm-desc {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .rm-tasks {
+      margin-top: 8px;
+      list-style: none;
+    }
+    .rm-tasks li {
+      font-size: 12px;
+      color: var(--text);
+      padding: 3px 0 3px 16px;
+      position: relative;
+    }
+    .rm-tasks li::before {
+      content: '–';
+      position: absolute;
+      left: 0;
+      color: var(--muted);
+    }
+
+    /* ── FOOTER ── */
+    .footer {
+      margin-top: 56px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── PRINT ── */
+    @media print {
+      body { font-size: 12px; }
+      .cover { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .summary-card, table, .mismatch-card, .roadmap-item { break-inside: avoid; }
+      .section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div>
+    <div class="cover-badge">Análisis técnico</div>
+    <h1>Gaps de integración<br>Frontend QA Reports</h1>
+    <p>Inventario completo de funcionalidades pendientes de conexión con el backend Spring Boot y Google Drive.</p>
+    <div class="cover-meta">
+      <span><strong>Proyecto</strong>ROYALNET Telecomunicaciones</span>
+      <span><strong>Frontend</strong>React 18 + Vite (JS)</span>
+      <span><strong>Backend</strong>Spring Boot 3.2.5 + PostgreSQL</span>
+      <span><strong>Fecha</strong>Mayo 2026</span>
+    </div>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- RESUMEN -->
+  <div class="section">
+    <div class="section-title">Resumen ejecutivo</div>
+    <p style="color:var(--muted); font-size:13px; max-width:700px; line-height:1.7;">
+      El frontend tiene una UI completamente funcional con datos <em>mock</em> en <code style="font-family:monospace;font-size:11.5px;background:#F1F5F9;padding:1px 5px;border-radius:3px;">seed.js</code>. Ningún dato persiste al recargar la página porque no existe capa de integración con el backend. A continuación se detallan los <strong>10 gaps</strong> identificados, ordenados por prioridad.
+    </p>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="num red">4</div>
+        <div class="label">Críticos</div>
+      </div>
+      <div class="summary-card">
+        <div class="num amber">3</div>
+        <div class="label">Importantes</div>
+      </div>
+      <div class="summary-card">
+        <div class="num blue">2</div>
+        <div class="label">Menores</div>
+      </div>
+      <div class="summary-card">
+        <div class="num green">1</div>
+        <div class="label">Nice-to-have</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLA PRINCIPAL -->
+  <div class="section">
+    <div class="section-title">Inventario de gaps</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Funcionalidad</th>
+          <th>Estado actual</th>
+          <th>Lo que falta</th>
+          <th>Prioridad</th>
+        </tr>
+      </thead>
+      <tbody>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">01</td>
+          <td><strong>Autenticación JWT</strong></td>
+          <td>Login con <code style="font-family:monospace;font-size:11.5px;">setTimeout</code> de 600 ms y credenciales hardcodeadas. No se almacena token.</td>
+          <td>Llamar <code style="font-family:monospace;font-size:11.5px;">POST /api/auth/login</code>, guardar JWT en <code style="font-family:monospace;font-size:11.5px;">localStorage</code>, adjuntarlo como <code style="font-family:monospace;font-size:11.5px;">Authorization: Bearer</code> en cada petición.</td>
+          <td><span class="badge badge-red">Crítico</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">02</td>
+          <td><strong>Capa de API (HTTP client)</strong></td>
+          <td>No existe ningún archivo de servicios. Sin axios ni fetch wrapper. Sin variable de entorno para la URL base.</td>
+          <td>Crear <code style="font-family:monospace;font-size:11.5px;">src/services/api.js</code> con Axios, interceptor de JWT, manejo de 401 (logout automático) y variable <code style="font-family:monospace;font-size:11.5px;">VITE_API_URL</code> en <code style="font-family:monospace;font-size:11.5px;">.env</code>.</td>
+          <td><span class="badge badge-red">Crítico</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">03</td>
+          <td><strong>CRUD de módulos</strong></td>
+          <td>Crear, editar y eliminar módulos funciona solo en memoria (<code style="font-family:monospace;font-size:11.5px;">AppContext</code>). Se pierde al recargar.</td>
+          <td>Conectar <code style="font-family:monospace;font-size:11.5px;">GET / POST / PUT / PATCH / DELETE /api/modules</code>. Reemplazar datos de <code style="font-family:monospace;font-size:11.5px;">seed.js</code> por llamadas reales.</td>
+          <td><span class="badge badge-red">Crítico</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">04</td>
+          <td><strong>Subida de archivos a Drive</strong></td>
+          <td>Drag & drop procesa el archivo en el cliente y lo agrega al estado local. No se sube a ningún servidor.</td>
+          <td>Llamar <code style="font-family:monospace;font-size:11.5px;">POST /api/modules/{id}/files</code> con <code style="font-family:monospace;font-size:11.5px;">multipart/form-data</code>. Mostrar la URL de Drive devuelta en la tarjeta de grabación.</td>
+          <td><span class="badge badge-red">Crítico</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">05</td>
+          <td><strong>Pestaña Equipo</strong></td>
+          <td>Tabla con 5 miembros hardcodeados en <code style="font-family:monospace;font-size:11.5px;">seed.js</code>. No refleja usuarios reales de la base de datos.</td>
+          <td>Crear endpoint <code style="font-family:monospace;font-size:11.5px;">GET /api/users</code> en el backend (solo <code style="font-family:600">QA_LEAD</code>) y consumirlo. La tabla de asignados en módulos también debe usar esta lista.</td>
+          <td><span class="badge badge-amber">Importante</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">06</td>
+          <td><strong>Estadísticas del proyecto</strong></td>
+          <td>Coverage, totales y sprint status calculados del <code style="font-family:monospace;font-size:11.5px;">seed.js</code> local en <code style="font-family:monospace;font-size:11.5px;">ReportsTab</code>.</td>
+          <td>Consumir <code style="font-family:monospace;font-size:11.5px;">GET /api/modules/stats?project=ERP</code> y <code style="font-family:monospace;font-size:11.5px;">MEDICAL</code>. Adaptar los campos devueltos al formato visual de la pestaña.</td>
+          <td><span class="badge badge-amber">Importante</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">07</td>
+          <td><strong>Metadatos de proyectos (workspace)</strong></td>
+          <td>Nombre, color, sprint y código de proyecto están hardcodeados en <code style="font-family:monospace;font-size:11.5px;">seed.js</code>.</td>
+          <td>Crear endpoint <code style="font-family:monospace;font-size:11.5px;">GET /api/projects</code> en el backend que devuelva los workspaces con sus metadatos. El enum <code style="font-family:monospace;font-size:11.5px;">ProjectType</code> actual no almacena nombre ni color.</td>
+          <td><span class="badge badge-amber">Importante</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">08</td>
+          <td><strong>Loading states y errores</strong></td>
+          <td>No existe ningún indicador de carga ni manejo de error en la UI. Todo es instantáneo porque los datos son locales.</td>
+          <td>Agregar estados <code style="font-family:monospace;font-size:11.5px;">loading</code> / <code style="font-family:monospace;font-size:11.5px;">error</code> en <code style="font-family:monospace;font-size:11.5px;">AppContext</code> o en hooks locales. Mostrar skeletons y toasts de error al fallar peticiones.</td>
+          <td><span class="badge badge-blue">Menor</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">09</td>
+          <td><strong>Eliminar archivos de Drive</strong></td>
+          <td>El botón de eliminar grabación borra del estado local solamente.</td>
+          <td>Llamar <code style="font-family:monospace;font-size:11.5px;">DELETE /api/modules/{id}/files/{fileId}</code> y confirmar antes de eliminar (el backend también borra de Drive).</td>
+          <td><span class="badge badge-blue">Menor</span></td>
+        </tr>
+
+        <tr>
+          <td style="font-weight:600;color:var(--muted);">10</td>
+          <td><strong>Notificaciones en tiempo real</strong></td>
+          <td>El ícono de campana tiene un punto rojo hardcodeado. Sin sistema real de notificaciones.</td>
+          <td>Opcional: WebSocket o polling ligero para notificar cambios de estado. El backend actualmente no tiene este módulo.</td>
+          <td><span class="badge badge-gray">Nice-to-have</span></td>
+        </tr>
+
+      </tbody>
+    </table>
+  </div>
+
+  <!-- MISMATCHES -->
+  <div class="section">
+    <div class="section-title">Inconsistencias Frontend ↔ Backend</div>
+    <p style="color:var(--muted);font-size:12.5px;margin-bottom:16px;">
+      Diferencias de nomenclatura que causarán errores si no se alinean antes de la integración.
+    </p>
+    <div class="mismatch-grid">
+      <div class="mismatch-card">
+        <div class="mc-header">Estados de módulo</div>
+        <div class="mc-body">
+          <div class="mismatch-row"><span class="code">repair</span> <span class="arrow">→</span> debe ser <span class="code">IN_REPAIR</span></div>
+          <div class="mismatch-row"><span class="code">not_started</span> <span class="arrow">→</span> debe ser <span class="code">NOT_STARTED</span></div>
+          <div class="mismatch-row"><span class="code">in_progress</span> <span class="arrow">→</span> debe ser <span class="code">IN_PROGRESS</span></div>
+          <div class="mismatch-row"><span class="code">done</span> <span class="arrow">→</span> ya coincide ✓</div>
+          <div class="mismatch-row"><span class="code">verified</span> <span class="arrow">→</span> ya coincide ✓</div>
+        </div>
+      </div>
+      <div class="mismatch-card">
+        <div class="mc-header">Identificadores de proyecto</div>
+        <div class="mc-body">
+          <div class="mismatch-row"><span class="code">'erp'</span> (frontend) <span class="arrow">→</span> debe ser <span class="code">ERP</span></div>
+          <div class="mismatch-row"><span class="code">'med'</span> (frontend) <span class="arrow">→</span> debe ser <span class="code">MEDICAL</span></div>
+          <div style="margin-top:10px;font-size:11.5px;color:var(--muted);">El backend espera el enum exacto como query param: <code style="font-family:monospace;font-size:11px;background:#F1F5F9;padding:1px 4px;border-radius:3px;">?project=ERP</code></div>
+        </div>
+      </div>
+      <div class="mismatch-card">
+        <div class="mc-header">Tamaño máximo de archivo</div>
+        <div class="mc-body">
+          <div class="mismatch-row">Frontend limita a <span class="code">100 MB</span></div>
+          <div class="mismatch-row">Backend acepta hasta <span class="code">500 MB</span></div>
+          <div style="margin-top:10px;font-size:11.5px;color:var(--muted);">Alinear el cliente al valor del servidor o configurar ambos al mismo límite.</div>
+        </div>
+      </div>
+      <div class="mismatch-card">
+        <div class="mc-header">Estructura de respuesta API</div>
+        <div class="mc-body">
+          <div class="mismatch-row">Backend envuelve todo en <span class="code">ApiResponse&lt;T&gt;</span></div>
+          <div style="margin-top:4px;font-size:11.5px;color:var(--muted);">El frontend debe acceder a <span class="code">.data</span> en cada respuesta.<br>Campos: <code style="font-family:monospace;font-size:11px;background:#F1F5F9;padding:1px 4px;border-radius:3px;">{ success, message, data }</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESFUERZO ESTIMADO -->
+  <div class="section">
+    <div class="section-title">Estimación de esfuerzo</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Tarea</th>
+          <th>Estimado</th>
+          <th>Esfuerzo relativo</th>
+          <th>Responsable sugerido</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Capa de API + interceptor JWT</td>
+          <td>2–3 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:25%;background:var(--green);"></div></div>
+            </div>
+          </td>
+          <td>Frontend</td>
+        </tr>
+        <tr>
+          <td>Auth (login, token, logout)</td>
+          <td>2–3 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:25%;background:var(--green);"></div></div>
+            </div>
+          </td>
+          <td>Frontend</td>
+        </tr>
+        <tr>
+          <td>CRUD de módulos</td>
+          <td>4–6 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:50%;background:var(--amber);"></div></div>
+            </div>
+          </td>
+          <td>Frontend</td>
+        </tr>
+        <tr>
+          <td>Subida de archivos + Drive URL</td>
+          <td>3–4 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:35%;background:var(--green);"></div></div>
+            </div>
+          </td>
+          <td>Frontend</td>
+        </tr>
+        <tr>
+          <td>Endpoint GET /api/users (backend)</td>
+          <td>1–2 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:15%;background:var(--green);"></div></div>
+            </div>
+          </td>
+          <td>Backend</td>
+        </tr>
+        <tr>
+          <td>Endpoint GET /api/projects (backend)</td>
+          <td>2–3 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:25%;background:var(--green);"></div></div>
+            </div>
+          </td>
+          <td>Backend</td>
+        </tr>
+        <tr>
+          <td>Estadísticas (ReportsTab)</td>
+          <td>2–3 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:25%;background:var(--green);"></div></div>
+            </div>
+          </td>
+          <td>Frontend</td>
+        </tr>
+        <tr>
+          <td>Loading states + errores</td>
+          <td>3–4 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:35%;background:var(--green);"></div></div>
+            </div>
+          </td>
+          <td>Frontend</td>
+        </tr>
+        <tr>
+          <td style="font-weight:600;">TOTAL</td>
+          <td style="font-weight:600;">19–28 h</td>
+          <td>
+            <div class="effort-bar">
+              <div class="effort-track"><div class="effort-fill" style="width:75%;background:var(--blue);"></div></div>
+            </div>
+          </td>
+          <td>—</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ROADMAP -->
+  <div class="section">
+    <div class="section-title">Orden de implementación recomendado</div>
+    <div class="roadmap">
+
+      <div class="roadmap-item">
+        <div class="rm-left">
+          <div class="rm-dot" style="background:var(--blue);">1</div>
+          <div class="rm-line"></div>
+        </div>
+        <div class="rm-body">
+          <div class="rm-title">Fundación: API layer + Auth</div>
+          <div class="rm-desc">Todo lo demás depende de tener un cliente HTTP configurado y tokens funcionando.</div>
+          <ul class="rm-tasks">
+            <li>Crear <code style="font-family:monospace;font-size:11px;">src/services/api.js</code> con Axios + <code style="font-family:monospace;font-size:11px;">VITE_API_URL</code></li>
+            <li>Interceptor que adjunta <code style="font-family:monospace;font-size:11px;">Authorization: Bearer</code> a cada request</li>
+            <li>Conectar formulario de login a <code style="font-family:monospace;font-size:11px;">POST /api/auth/login</code></li>
+            <li>Guardar token + datos de usuario en <code style="font-family:monospace;font-size:11px;">localStorage</code> y en <code style="font-family:monospace;font-size:11px;">AppContext</code></li>
+            <li>Redirigir al dashboard al recibir token válido</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="roadmap-item">
+        <div class="rm-left">
+          <div class="rm-dot" style="background:var(--blue);">2</div>
+          <div class="rm-line"></div>
+        </div>
+        <div class="rm-body">
+          <div class="rm-title">Backend: endpoints faltantes</div>
+          <div class="rm-desc">Mientras se configura la base del frontend, el backend puede preparar lo que le falta.</div>
+          <ul class="rm-tasks">
+            <li>Crear <code style="font-family:monospace;font-size:11px;">GET /api/users</code> (lista de usuarios activos, solo QA_LEAD)</li>
+            <li>Crear entidad/endpoint de proyectos con metadatos (nombre, color, sprint)</li>
+            <li>Alinear respuesta de módulos para incluir campos que usa el frontend</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="roadmap-item">
+        <div class="rm-left">
+          <div class="rm-dot" style="background:var(--blue);">3</div>
+          <div class="rm-line"></div>
+        </div>
+        <div class="rm-body">
+          <div class="rm-title">CRUD de módulos real</div>
+          <div class="rm-desc">Reemplazar seed.js por datos del backend. Mayor impacto visual.</div>
+          <ul class="rm-tasks">
+            <li>Listar módulos por proyecto al cambiar de workspace</li>
+            <li>Crear, editar y eliminar módulos llamando a la API</li>
+            <li>Cambio de estado con <code style="font-family:monospace;font-size:11px;">PATCH /api/modules/{id}/status</code></li>
+            <li>Agregar estados de carga (skeleton cards)</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="roadmap-item">
+        <div class="rm-left">
+          <div class="rm-dot" style="background:var(--blue);">4</div>
+          <div class="rm-line"></div>
+        </div>
+        <div class="rm-body">
+          <div class="rm-title">Archivos y Google Drive</div>
+          <div class="rm-desc">Subir las grabaciones de Playwright al backend que las almacena en Drive.</div>
+          <ul class="rm-tasks">
+            <li>Conectar drag & drop a <code style="font-family:monospace;font-size:11px;">POST /api/modules/{id}/files</code></li>
+            <li>Mostrar la URL de Drive devuelta por el servidor</li>
+            <li>Conectar eliminar grabación a <code style="font-family:monospace;font-size:11px;">DELETE /api/modules/{id}/files/{fileId}</code></li>
+            <li>Barra de progreso real durante la subida</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="roadmap-item">
+        <div class="rm-left">
+          <div class="rm-dot" style="background:var(--blue);">5</div>
+          <div class="rm-line"></div>
+        </div>
+        <div class="rm-body">
+          <div class="rm-title">Estadísticas y equipo</div>
+          <div class="rm-desc">Conectar las pestañas restantes con datos reales.</div>
+          <ul class="rm-tasks">
+            <li>ReportsTab consume <code style="font-family:monospace;font-size:11px;">GET /api/modules/stats?project=</code></li>
+            <li>TeamTab consume <code style="font-family:monospace;font-size:11px;">GET /api/users</code></li>
+            <li>Dropdown de asignados en modal usa la misma lista de usuarios</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span>QA Reports — ROYALNET Telecomunicaciones</span>
+    <span>Generado por Claude Code · Mayo 2026</span>
+  </div>
+
+</div>
+</body>
+</html>
