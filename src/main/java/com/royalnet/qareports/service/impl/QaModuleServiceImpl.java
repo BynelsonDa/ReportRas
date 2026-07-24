@@ -97,11 +97,6 @@ public class QaModuleServiceImpl implements QaModuleService {
         QaModule module = findModuleOrThrow(id);
         module.setStatus(request.getStatus());
 
-        // Auto-completar cobertura al 100% si se marca como Terminado o Verificado
-        if (request.getStatus() == ModuleStatus.DONE || request.getStatus() == ModuleStatus.VERIFIED) {
-            module.setCoverage(100);
-        }
-
         log.info("Estado módulo {} actualizado a {}", id, request.getStatus());
         return toResponse(moduleRepository.save(module));
     }

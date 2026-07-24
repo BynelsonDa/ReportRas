@@ -20,7 +20,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -98,12 +102,16 @@ public class IngestService {
                 .discardedByQa(req.isDiscardedByQa())
                 .build());
 
+        Set<QaModule> modulosTocados = new HashSet<>();
         List<RunTestDto> tests = req.getTests() != null ? req.getTests() : List.of();
         for (RunTestDto t : tests) {
             String folder = TestIdParser.moduleFolderOf(t.getId());
+            QaModule modulo = folder != null ? resolveModule(project, folder) : null;
+            if (modulo != null) modulosTocados.add(modulo);
+
             resultRepository.save(TestResult.builder()
                     .run(run)
-                    .module(folder != null ? resolveModule(project, folder) : null)
+                    .module(modulo)
                     .testId(t.getId())
                     .specFile(TestIdParser.specFileOf(t.getId()))
                     .name(t.getName())
@@ -113,6 +121,28 @@ public class IngestService {
                     .flaky(t.getRetry() != null && t.getRetry() > 0)
                     .build());
         }
+
+        modulosTocados.forEach(this::recalculateCoverage);
         return true;
+    }
+
+    /**
+     * Cobertura = % de pruebas del módulo cuyo ÚLTIMO resultado conocido fue passed.
+     * Mide salud de las pruebas; no es "% de flujos del negocio automatizados".
+     */
+    public int recalculateCoverage(QaModule module) {
+        List<TestResult> all = resultRepository.findByModule(module);
+        Map<String, TestResult> ultimoPorTest = new HashMap<>();
+        for (TestResult r : all) {
+            TestResult previo = ultimoPorTest.get(r.getTestId());
+            if (previo == null || r.getId() > previo.getId()) ultimoPorTest.put(r.getTestId(), r);
+        }
+        if (ultimoPorTest.isEmpty()) return module.getCoverage() != null ? module.getCoverage() : 0;
+
+        long pasan = ultimoPorTest.values().stream().filter(r -> "passed".equals(r.getStatus())).count();
+        int coverage = (int) Math.round(100.0 * pasan / ultimoPorTest.size());
+        module.setCoverage(coverage);
+        moduleRepository.save(module);
+        return coverage;
     }
 }
