@@ -42,8 +42,12 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Rutas públicas
-                .requestMatchers("/api/auth/**").permitAll()
+                // Solo el login es público; el alta de usuarios la hace el QA_LEAD.
+                .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/register").hasRole("QA_LEAD")
+                // Ingesta desde los escritorios RunQA
+                .requestMatchers(HttpMethod.POST, "/api/runs").hasAnyRole("QA_LEAD", "QA_ANALYST")
+                .requestMatchers(HttpMethod.POST, "/api/sync/**").hasAnyRole("QA_LEAD", "QA_ANALYST")
                 // Solo QA_LEAD puede crear/eliminar usuarios
                 .requestMatchers(HttpMethod.POST, "/api/users/**").hasRole("QA_LEAD")
                 .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasRole("QA_LEAD")
