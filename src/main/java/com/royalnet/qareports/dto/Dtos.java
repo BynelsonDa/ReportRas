@@ -120,6 +120,33 @@ public class Dtos {
         private List<String> modules;
     }
 
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunTestDto {
+        private String id;
+        private String name;
+        private String status;
+        private Long durationMs;
+        private String error;
+        private Integer retry;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunRequest {
+        @NotBlank @Size(max=100)  private String runId;
+        @NotBlank @Size(max=500)  private String repoUrl;
+        @Size(max=150)            private String projectName;
+        private LocalDateTime startedAt;
+        private LocalDateTime finishedAt;
+        @Size(max=20)             private String mode;
+        private Integer total;
+        private Integer passed;
+        private Integer failed;
+        private Integer skipped;
+        private Long durationMs;
+        private boolean discardedByQa;
+        private List<RunTestDto> tests;
+    }
+
     // ─── Generic ─────────────────────────────────────────────────────────────
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
