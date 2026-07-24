@@ -1,5 +1,6 @@
 package com.royalnet.qareports.repository;
 
+import com.royalnet.qareports.entity.Project;
 import com.royalnet.qareports.entity.QaModule;
 import com.royalnet.qareports.enums.ModuleStatus;
 import com.royalnet.qareports.enums.ProjectType;
@@ -8,8 +9,11 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public interface QaModuleRepository extends JpaRepository<QaModule, Long> {
+
+    Optional<QaModule> findByProjectAndName(Project project, String name);
 
     List<QaModule> findByProjectTypeOrderByUpdatedAtDesc(ProjectType projectType);
 

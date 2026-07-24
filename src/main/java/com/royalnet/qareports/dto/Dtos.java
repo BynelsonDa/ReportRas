@@ -111,6 +111,15 @@ public class Dtos {
         private long totalFiles;
     }
 
+    // ─── Ingesta ─────────────────────────────────────────────────────────────
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class SyncModulesRequest {
+        @NotBlank @Size(max=500) private String repoUrl;
+        @NotBlank @Size(max=150) private String projectName;
+        private List<String> modules;
+    }
+
     // ─── Generic ─────────────────────────────────────────────────────────────
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
