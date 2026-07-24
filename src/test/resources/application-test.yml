@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:qa_reports_test;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+app:
+  jwt:
+    secret: test-secret-key-qa-reports-royalnet-muy-larga-para-hmac-sha
+    expiration-ms: 86400000
+
+google:
+  drive:
+    credentials-path: classpath:application-test.yml
+    root-folder-id: test-folder
+
+cors:
+  allowed-origins: http://localhost:3000
