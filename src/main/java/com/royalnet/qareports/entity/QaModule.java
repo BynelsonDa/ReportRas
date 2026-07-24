@@ -12,7 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "qa_modules")
+@Table(name = "qa_modules",
+       uniqueConstraints = @UniqueConstraint(name = "uk_module_project_name", columnNames = {"project_id", "name"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class QaModule {
 
@@ -26,9 +27,14 @@ public class QaModule {
     @Column(length = 500)
     private String description;
 
+    /** Legado: lo sustituye `project`. Queda nullable hasta que se migren los endpoints de módulos. */
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "project_type")
     private ProjectType projectType;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "project_id")
+    private Project project;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

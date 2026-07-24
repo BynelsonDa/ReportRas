@@ -67,7 +67,7 @@ public class QaModuleServiceImpl implements QaModuleService {
 
         // Crear carpeta en Drive para este módulo
         try {
-            String folderName = request.getProjectType().name() + "_" + request.getName();
+            String folderName = driveFolderPrefix(module) + "_" + request.getName();
             String folderId = driveService.createFolder(folderName, null);
             module.setDriveFolderId(folderId);
         } catch (IOException e) {
@@ -132,7 +132,7 @@ public class QaModuleServiceImpl implements QaModuleService {
         String folderId = module.getDriveFolderId();
         if (folderId == null) {
             try {
-                folderId = driveService.createFolder(module.getProjectType().name() + "_" + module.getName(), null);
+                folderId = driveService.createFolder(driveFolderPrefix(module) + "_" + module.getName(), null);
                 module.setDriveFolderId(folderId);
                 moduleRepository.save(module);
             } catch (IOException e) {
@@ -208,6 +208,13 @@ public class QaModuleServiceImpl implements QaModuleService {
     private QaModule findModuleOrThrow(Long id) {
         return moduleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Módulo no encontrado con id: " + id));
+    }
+
+    /** Prefijo de la carpeta en Drive: el proyecto si existe, si no el enum legado. */
+    private String driveFolderPrefix(QaModule module) {
+        if (module.getProject() != null) return module.getProject().getName();
+        if (module.getProjectType() != null) return module.getProjectType().name();
+        return "SIN_PROYECTO";
     }
 
     private ModuleResponse toResponse(QaModule m) {
