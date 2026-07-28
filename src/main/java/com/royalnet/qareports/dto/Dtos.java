@@ -147,6 +147,88 @@ public class Dtos {
         private List<RunTestDto> tests;
     }
 
+    // ─── Lectura de corridas (panel del líder) ───────────────────────────────
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunProjectRef {
+        private Long id;
+        private String name;
+        private String repoUrl;
+    }
+
+    /** Puede ser null: IngestService guarda la corrida aunque el usuario no exista. */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunUserRef {
+        private String username;
+        private String fullName;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunSummary {
+        private Long id;
+        private String runId;
+        private RunProjectRef project;
+        private RunUserRef user;
+        private String mode;
+        private LocalDateTime startedAt;
+        private LocalDateTime finishedAt;
+        private LocalDateTime receivedAt;
+        private Long durationMs;
+        private Integer total;
+        private Integer passed;
+        private Integer failed;
+        private Integer skipped;
+        private boolean discardedByQa;
+    }
+
+    /** module es null cuando el spec vive en la raíz del repo (sin módulo). */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunResultDto {
+        private Long id;
+        private String testId;
+        private String name;
+        private String specFile;
+        private RunModuleRef module;
+        private String status;
+        private Long durationMs;
+        private boolean flaky;
+        private String error;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunModuleRef {
+        private Long id;
+        private String name;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunDetail {
+        private Long id;
+        private String runId;
+        private RunProjectRef project;
+        private RunUserRef user;
+        private String mode;
+        private LocalDateTime startedAt;
+        private LocalDateTime finishedAt;
+        private LocalDateTime receivedAt;
+        private Long durationMs;
+        private Integer total;
+        private Integer passed;
+        private Integer failed;
+        private Integer skipped;
+        private boolean discardedByQa;
+        private List<RunResultDto> results;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunPage {
+        private List<RunSummary> content;
+        private int page;
+        private int size;
+        private long totalElements;
+        private int totalPages;
+    }
+
     // ─── Generic ─────────────────────────────────────────────────────────────
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
