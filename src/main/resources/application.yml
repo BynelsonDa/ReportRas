@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # Render (y la mayoría de PaaS) inyectan el puerto por la variable PORT.
+  port: ${PORT:8080}
 
 spring:
   application:
