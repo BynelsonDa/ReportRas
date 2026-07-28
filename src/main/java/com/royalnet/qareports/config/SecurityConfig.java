@@ -44,6 +44,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Solo el login es público; el alta de usuarios la hace el QA_LEAD.
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register").hasRole("QA_LEAD")
                 // Ingesta desde los escritorios RunQA
                 .requestMatchers(HttpMethod.POST, "/api/runs").hasAnyRole("QA_LEAD", "QA_ANALYST")
