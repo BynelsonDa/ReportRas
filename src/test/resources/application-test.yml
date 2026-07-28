@@ -15,6 +15,8 @@ app:
   jwt:
     secret: test-secret-key-qa-reports-royalnet-muy-larga-para-hmac-sha
     expiration-ms: 86400000
+  admin:
+    password: test-admin-password
 
 google:
   drive:

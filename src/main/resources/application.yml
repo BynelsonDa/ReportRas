@@ -27,11 +27,15 @@ spring:
       max-file-size: 500MB
       max-request-size: 500MB
 
-# JWT
+# JWT y credenciales de arranque. Sin default a propósito: si estas variables no
+# están definidas la aplicación no arranca, para que un despliegue expuesto a
+# internet nunca quede con los valores que están publicados en el historial de git.
 app:
   jwt:
-    secret: ${JWT_SECRET:qa-reports-secret-key-royalnet-2026-very-long-secure-string}
+    secret: ${JWT_SECRET}
     expiration-ms: 86400000   # 24 horas
+  admin:
+    password: ${ADMIN_PASSWORD}
 
 # Google Drive
 google:
