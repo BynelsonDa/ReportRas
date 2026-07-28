@@ -5,3 +5,7 @@ target/
 migrations/
 *.md
 reporte_frontend.html
+
+# Credenciales: nunca deben entrar a la imagen Docker.
+google-credentials.json
+src/main/resources/google-credentials.json

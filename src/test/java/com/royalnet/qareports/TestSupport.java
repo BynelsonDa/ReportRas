@@ -7,8 +7,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 /**
- * GoogleDriveConfig construye el bean Drive leyendo un archivo de credenciales
- * que no existe en el repositorio: sin este reemplazo el contexto no arranca.
+ * Proporciona un mock del servicio Google Drive para el perfil "test",
+ * manteniendo las pruebas aisladas del cliente real de Google Drive.
  */
 @TestConfiguration
 public class TestSupport {

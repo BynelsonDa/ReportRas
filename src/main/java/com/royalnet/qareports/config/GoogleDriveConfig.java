@@ -19,9 +19,8 @@ import java.security.GeneralSecurityException;
 import java.util.List;
 
 /**
- * Excluida del perfil "test": el bean Drive real intentaría leer credenciales
- * de Google que no existen en el entorno de test (ver TestSupport, que provee
- * un mock @Primary bajo el mismo nombre de bean para ese perfil).
+ * Excluida del perfil "test": el mock en TestSupport reemplaza este bean
+ * para mantener las pruebas aisladas del cliente real de Google Drive.
  */
 @Slf4j
 @Configuration
