@@ -1,0 +1,12 @@
+target/
+*.class
+
+# Credenciales: nunca deben entrar al repositorio.
+google-credentials.json
+src/main/resources/google-credentials.json
+.env
+
+# IDE
+.idea/
+*.iml
+.vscode/

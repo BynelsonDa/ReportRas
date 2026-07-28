@@ -1,0 +1,7 @@
+target/
+.git/
+.gitignore
+.superpowers/
+migrations/
+*.md
+reporte_frontend.html
