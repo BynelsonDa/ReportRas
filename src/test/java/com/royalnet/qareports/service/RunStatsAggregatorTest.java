@@ -72,4 +72,84 @@ class RunStatsAggregatorTest {
         assertThat(g.getAvgDurationMs()).isNull();
         assertThat(g.getPassed()).isZero();
     }
+
+    static TestRun runDe(com.royalnet.qareports.entity.User usuario,
+                         com.royalnet.qareports.entity.Project proyecto,
+                         int passed, int failed) {
+        TestRun r = run(passed, failed, 0, 1000L);
+        r.setUser(usuario);
+        r.setProject(proyecto);
+        return r;
+    }
+
+    static com.royalnet.qareports.entity.User usuario(String username, String fullName) {
+        return com.royalnet.qareports.entity.User.builder()
+                .username(username).fullName(fullName).build();
+    }
+
+    static com.royalnet.qareports.entity.Project proyecto(Long id, String nombre) {
+        return com.royalnet.qareports.entity.Project.builder().id(id).name(nombre).build();
+    }
+
+    @Test
+    void byUser_agrupaPorUsuarioYCalculaSuTasa() {
+        var nelson = usuario("nrosas", "Nelson Rosas");
+        var ana = usuario("aperez", "Ana Pérez");
+
+        var porUsuario = RunStatsAggregator.byUser(List.of(
+                runDe(nelson, proyecto(1L, "ERP"), 9, 1),
+                runDe(nelson, proyecto(1L, "ERP"), 9, 1),
+                runDe(ana, proyecto(1L, "ERP"), 5, 5)));
+
+        assertThat(porUsuario).hasSize(2);
+        assertThat(porUsuario.get(0).getUsername()).isEqualTo("nrosas");
+        assertThat(porUsuario.get(0).getRuns()).isEqualTo(2);
+        assertThat(porUsuario.get(0).getPassRate()).isCloseTo(0.9, within(0.0001));
+        assertThat(porUsuario.get(1).getPassRate()).isCloseTo(0.5, within(0.0001));
+    }
+
+    @Test
+    void byUser_agrupaLasCorridasSinUsuarioEnLugarDePerderlas() {
+        var nelson = usuario("nrosas", "Nelson Rosas");
+
+        var porUsuario = RunStatsAggregator.byUser(List.of(
+                runDe(nelson, proyecto(1L, "ERP"), 1, 0),
+                runDe(null, proyecto(1L, "ERP"), 1, 0)));
+
+        assertThat(porUsuario).hasSize(2);
+        var huerfanas = porUsuario.stream().filter(u -> u.getUsername() == null).findFirst().orElseThrow();
+        assertThat(huerfanas.getFullName()).isNull();
+        assertThat(huerfanas.getRuns()).isEqualTo(1);
+        // La suma por usuario tiene que cerrar con el total general.
+        assertThat(porUsuario.stream().mapToLong(u -> u.getRuns()).sum()).isEqualTo(2);
+    }
+
+    @Test
+    void byUser_ordenaPorCantidadYDesempataAlfabeticamente() {
+        var ana = usuario("aperez", "Ana Pérez");
+        var beto = usuario("bgomez", "Beto Gómez");
+
+        var porUsuario = RunStatsAggregator.byUser(List.of(
+                runDe(beto, proyecto(1L, "ERP"), 1, 0),
+                runDe(ana, proyecto(1L, "ERP"), 1, 0)));
+
+        assertThat(porUsuario).extracting(u -> u.getUsername()).containsExactly("aperez", "bgomez");
+    }
+
+    @Test
+    void byProject_agrupaPorProyectoIgnorandoLasDescartadas() {
+        var descartada = runDe(null, proyecto(2L, "Medical"), 0, 10);
+        descartada.setDiscardedByQa(true);
+
+        var porProyecto = RunStatsAggregator.byProject(List.of(
+                runDe(null, proyecto(1L, "ERP"), 8, 2),
+                runDe(null, proyecto(1L, "ERP"), 10, 0),
+                descartada));
+
+        assertThat(porProyecto).hasSize(1);
+        assertThat(porProyecto.get(0).getProjectId()).isEqualTo(1L);
+        assertThat(porProyecto.get(0).getName()).isEqualTo("ERP");
+        assertThat(porProyecto.get(0).getRuns()).isEqualTo(2);
+        assertThat(porProyecto.get(0).getPassRate()).isCloseTo(0.9, within(0.0001));
+    }
 }

@@ -1,9 +1,16 @@
 package com.royalnet.qareports.service;
 
+import com.royalnet.qareports.dto.Dtos.StatsByProject;
+import com.royalnet.qareports.dto.Dtos.StatsByUser;
 import com.royalnet.qareports.dto.Dtos.StatsGeneral;
 import com.royalnet.qareports.entity.TestRun;
+import com.royalnet.qareports.entity.User;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Agregación de métricas de corridas. Todo estático y sin dependencias: la
@@ -53,5 +60,57 @@ public final class RunStatsAggregator {
                 .avgDurationMs(promedio)
                 .passed(passed).failed(failed).skipped(skipped)
                 .build();
+    }
+
+    /**
+     * Agrupa por usuario. Las corridas sin usuario caen en un grupo con
+     * username y fullName nulos en vez de desaparecer: si se perdieran, la suma
+     * de este bloque no cerraría con general.totalRuns.
+     */
+    public static List<StatsByUser> byUser(List<TestRun> runs) {
+        Map<String, List<TestRun>> porClave = new LinkedHashMap<>();
+        for (TestRun r : vigentes(runs)) {
+            String clave = r.getUser() == null ? null : r.getUser().getUsername();
+            porClave.computeIfAbsent(clave, k -> new ArrayList<>()).add(r);
+        }
+
+        return porClave.values().stream()
+                .map(grupo -> {
+                    User usuario = grupo.get(0).getUser();
+                    return StatsByUser.builder()
+                            .username(usuario == null ? null : usuario.getUsername())
+                            .fullName(usuario == null ? null : usuario.getFullName())
+                            .runs(grupo.size())
+                            .passRate(tasaDe(grupo))
+                            .build();
+                })
+                .sorted(Comparator.comparingLong(StatsByUser::getRuns).reversed()
+                        .thenComparing(u -> u.getUsername() == null ? "" : u.getUsername()))
+                .toList();
+    }
+
+    public static List<StatsByProject> byProject(List<TestRun> runs) {
+        Map<Long, List<TestRun>> porProyecto = new LinkedHashMap<>();
+        for (TestRun r : vigentes(runs)) {
+            porProyecto.computeIfAbsent(r.getProject().getId(), k -> new ArrayList<>()).add(r);
+        }
+
+        return porProyecto.values().stream()
+                .map(grupo -> StatsByProject.builder()
+                        .projectId(grupo.get(0).getProject().getId())
+                        .name(grupo.get(0).getProject().getName())
+                        .runs(grupo.size())
+                        .passRate(tasaDe(grupo))
+                        .build())
+                .sorted(Comparator.comparingLong(StatsByProject::getRuns).reversed()
+                        .thenComparing(p -> p.getName() == null ? "" : p.getName()))
+                .toList();
+    }
+
+    /** Tasa de éxito de un grupo ya filtrado de descartadas. */
+    static Double tasaDe(List<TestRun> grupo) {
+        return passRate(
+                grupo.stream().mapToLong(r -> n(r.getPassed())).sum(),
+                grupo.stream().mapToLong(r -> n(r.getFailed())).sum());
     }
 }
