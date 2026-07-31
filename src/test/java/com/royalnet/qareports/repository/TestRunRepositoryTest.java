@@ -12,6 +12,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -112,5 +113,24 @@ class TestRunRepositoryTest {
         assertThat(page.getContent()).hasSize(2);
         assertThat(page.getTotalElements()).isEqualTo(3);
         assertThat(page.getTotalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void findAllWithProjectAndUser_traeTodasLasCorridasIncluidasLasDescartadas() {
+        Project proyecto = projects.save(Project.builder()
+                .name("ERP").repoUrl("https://git/erp-" + System.nanoTime() + ".git").active(true).build());
+
+        runs.save(TestRun.builder().project(proyecto).runId("normal-" + System.nanoTime())
+                .total(2).passed(2).failed(0).skipped(0).durationMs(1000L).build());
+        runs.save(TestRun.builder().project(proyecto).runId("descartada-" + System.nanoTime())
+                .total(2).passed(0).failed(2).skipped(0).durationMs(1000L).discardedByQa(true).build());
+
+        List<TestRun> todas = runs.findAllWithProjectAndUser();
+
+        assertThat(todas).hasSizeGreaterThanOrEqualTo(2);
+        assertThat(todas).anyMatch(TestRun::isDiscardedByQa);
+        // El @EntityGraph tiene que haber traído el proyecto: sin él, esto explota
+        // con LazyInitializationException fuera de la transacción.
+        assertThat(todas.get(0).getProject().getName()).isNotBlank();
     }
 }
