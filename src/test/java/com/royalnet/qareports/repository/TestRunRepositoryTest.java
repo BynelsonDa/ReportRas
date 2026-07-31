@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.hibernate.Hibernate;
 
 @DataJpaTest
 @ActiveProfiles("test")
@@ -129,8 +130,8 @@ class TestRunRepositoryTest {
 
         assertThat(todas).hasSizeGreaterThanOrEqualTo(2);
         assertThat(todas).anyMatch(TestRun::isDiscardedByQa);
-        // El @EntityGraph tiene que haber traído el proyecto: sin él, esto explota
-        // con LazyInitializationException fuera de la transacción.
-        assertThat(todas.get(0).getProject().getName()).isNotBlank();
+        // Con @EntityGraph el proyecto viene cargado en la misma consulta. Sin él
+        // sería un proxy sin inicializar: esta asertación falla si se saca la anotación.
+        assertThat(Hibernate.isInitialized(todas.get(0).getProject())).isTrue();
     }
 }
