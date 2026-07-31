@@ -9,6 +9,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -227,6 +228,52 @@ public class Dtos {
         private int size;
         private long totalElements;
         private int totalPages;
+    }
+
+    // ─── Métricas (panel del líder) ──────────────────────────────────────────
+
+    /** Nulos donde no hay datos: `null` significa "no se puede calcular", 0 significa "midió cero". */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class StatsGeneral {
+        private long totalRuns;
+        private Double passRate;
+        private long runsWithFailures;
+        private Long avgDurationMs;
+        private long passed;
+        private long failed;
+        private long skipped;
+    }
+
+    /** username y fullName van en null para el grupo de corridas sin usuario. */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class StatsByUser {
+        private String username;
+        private String fullName;
+        private long runs;
+        private Double passRate;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class StatsByProject {
+        private Long projectId;
+        private String name;
+        private long runs;
+        private Double passRate;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class StatsTrendPoint {
+        private LocalDate weekStart;
+        private long runs;
+        private Double passRate;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class RunStats {
+        private StatsGeneral general;
+        private List<StatsByUser> byUser;
+        private List<StatsByProject> byProject;
+        private List<StatsTrendPoint> trend;
     }
 
     // ─── Generic ─────────────────────────────────────────────────────────────
