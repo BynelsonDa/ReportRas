@@ -3,7 +3,9 @@ package com.royalnet.qareports.controller;
 import com.royalnet.qareports.dto.Dtos.ApiResponse;
 import com.royalnet.qareports.dto.Dtos.RunDetail;
 import com.royalnet.qareports.dto.Dtos.RunPage;
+import com.royalnet.qareports.dto.Dtos.RunStats;
 import com.royalnet.qareports.service.RunQueryService;
+import com.royalnet.qareports.service.RunStatsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class RunController {
 
     private final RunQueryService runQueryService;
+    private final RunStatsService runStatsService;
 
     // GET /api/runs?projectId=1&page=0&size=20
     @GetMapping
@@ -29,6 +32,12 @@ public class RunController {
             @RequestParam(defaultValue = "20") int size) {
 
         return ResponseEntity.ok(ApiResponse.ok(runQueryService.listRuns(projectId, page, size)));
+    }
+
+    // GET /api/runs/stats — hereda el @PreAuthorize de la clase.
+    @GetMapping("/stats")
+    public ResponseEntity<ApiResponse<RunStats>> getStats() {
+        return ResponseEntity.ok(ApiResponse.ok(runStatsService.stats()));
     }
 
     // GET /api/runs/{id}
