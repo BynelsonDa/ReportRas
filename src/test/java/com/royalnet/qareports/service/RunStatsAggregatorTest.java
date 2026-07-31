@@ -152,4 +152,53 @@ class RunStatsAggregatorTest {
         assertThat(porProyecto.get(0).getRuns()).isEqualTo(2);
         assertThat(porProyecto.get(0).getPassRate()).isCloseTo(0.9, within(0.0001));
     }
+
+    static TestRun runEn(java.time.LocalDateTime iniciada, int passed, int failed) {
+        TestRun r = run(passed, failed, 0, 1000L);
+        r.setStartedAt(iniciada);
+        return r;
+    }
+
+    @Test
+    void trend_devuelveSiempreDoceSemanasDeLaMasViejaALaMasNueva() {
+        var tendencia = RunStatsAggregator.trend(List.of(), java.time.LocalDate.of(2026, 7, 31));
+
+        assertThat(tendencia).hasSize(12);
+        assertThat(tendencia.get(0).getWeekStart()).isBefore(tendencia.get(11).getWeekStart());
+        // 31/7/2026 es viernes: su semana empieza el lunes 27.
+        assertThat(tendencia.get(11).getWeekStart()).isEqualTo(java.time.LocalDate.of(2026, 7, 27));
+    }
+
+    @Test
+    void trend_laSemanaSinCorridasVaEnCeroYConTasaNula() {
+        // Una sola corrida, en la semana en curso: las 11 anteriores quedan vacías.
+        var tendencia = RunStatsAggregator.trend(
+                List.of(runEn(java.time.LocalDateTime.of(2026, 7, 29, 10, 0), 9, 1)),
+                java.time.LocalDate.of(2026, 7, 31));
+
+        assertThat(tendencia.get(11).getRuns()).isEqualTo(1);
+        assertThat(tendencia.get(11).getPassRate()).isCloseTo(0.9, within(0.0001));
+        assertThat(tendencia.get(10).getRuns()).isZero();
+        assertThat(tendencia.get(10).getPassRate()).isNull();
+    }
+
+    @Test
+    void trend_dejaFueraLasCorridasAnterioresALaVentana() {
+        var vieja = runEn(java.time.LocalDateTime.of(2026, 1, 5, 10, 0), 10, 0);
+
+        var tendencia = RunStatsAggregator.trend(List.of(vieja), java.time.LocalDate.of(2026, 7, 31));
+
+        assertThat(tendencia.stream().mapToLong(p -> p.getRuns()).sum()).isZero();
+    }
+
+    @Test
+    void trend_usaReceivedAtCuandoLaCorridaNoTraeStartedAt() {
+        TestRun sinInicio = run(5, 5, 0, 1000L);
+        sinInicio.setStartedAt(null);
+        sinInicio.setReceivedAt(java.time.LocalDateTime.of(2026, 7, 29, 10, 0));
+
+        var tendencia = RunStatsAggregator.trend(List.of(sinInicio), java.time.LocalDate.of(2026, 7, 31));
+
+        assertThat(tendencia.get(11).getRuns()).isEqualTo(1);
+    }
 }

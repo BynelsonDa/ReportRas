@@ -3,11 +3,17 @@ package com.royalnet.qareports.service;
 import com.royalnet.qareports.dto.Dtos.StatsByProject;
 import com.royalnet.qareports.dto.Dtos.StatsByUser;
 import com.royalnet.qareports.dto.Dtos.StatsGeneral;
+import com.royalnet.qareports.dto.Dtos.StatsTrendPoint;
 import com.royalnet.qareports.entity.TestRun;
 import com.royalnet.qareports.entity.User;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +111,44 @@ public final class RunStatsAggregator {
                 .sorted(Comparator.comparingLong(StatsByProject::getRuns).reversed()
                         .thenComparing(p -> p.getName() == null ? "" : p.getName()))
                 .toList();
+    }
+
+    public static final int SEMANAS_TENDENCIA = 12;
+
+    /**
+     * Tasa de éxito y volumen por semana, hacia atrás desde `hoy`.
+     *
+     * `hoy` entra por parámetro y no sale de LocalDate.now() para que la ventana
+     * sea testeable: un test atado al reloj real pasa hoy y falla en enero.
+     *
+     * Las semanas sin corridas se devuelven igual, en cero y con tasa nula. Si se
+     * omitieran, el gráfico uniría dos puntos lejanos con una recta e inventaría
+     * una tendencia que nadie midió.
+     */
+    public static List<StatsTrendPoint> trend(List<TestRun> runs, LocalDate hoy) {
+        LocalDate semanaActual = hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate primeraSemana = semanaActual.minusWeeks(SEMANAS_TENDENCIA - 1L);
+
+        Map<LocalDate, List<TestRun>> porSemana = new HashMap<>();
+        for (TestRun r : vigentes(runs)) {
+            LocalDateTime cuando = r.getStartedAt() != null ? r.getStartedAt() : r.getReceivedAt();
+            if (cuando == null) continue;
+            LocalDate semana = cuando.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            if (semana.isBefore(primeraSemana) || semana.isAfter(semanaActual)) continue;
+            porSemana.computeIfAbsent(semana, k -> new ArrayList<>()).add(r);
+        }
+
+        List<StatsTrendPoint> puntos = new ArrayList<>(SEMANAS_TENDENCIA);
+        for (int i = 0; i < SEMANAS_TENDENCIA; i++) {
+            LocalDate semana = primeraSemana.plusWeeks(i);
+            List<TestRun> grupo = porSemana.getOrDefault(semana, List.of());
+            puntos.add(StatsTrendPoint.builder()
+                    .weekStart(semana)
+                    .runs(grupo.size())
+                    .passRate(grupo.isEmpty() ? null : tasaDe(grupo))
+                    .build());
+        }
+        return puntos;
     }
 
     /** Tasa de éxito de un grupo ya filtrado de descartadas. */
