@@ -1,7 +1,10 @@
 package com.royalnet.qareports.dto;
 
 import com.royalnet.qareports.enums.ModuleStatus;
+import com.royalnet.qareports.enums.NotificationType;
+import com.royalnet.qareports.enums.OccurrenceStatus;
 import com.royalnet.qareports.enums.ProjectType;
+import com.royalnet.qareports.enums.RecurrenceType;
 import com.royalnet.qareports.enums.UserRole;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
@@ -9,10 +12,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
 
@@ -104,6 +109,12 @@ public class Dtos {
         private LocalDateTime updatedAt;
     }
 
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ModuleOptionResponse {
+        private Long id;
+        private String name;
+    }
+
     // ─── File ────────────────────────────────────────────────────────────────
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
@@ -127,6 +138,82 @@ public class Dtos {
         private Map<ModuleStatus, Long> byStatus;
         private double avgCoverage;
         private long totalFiles;
+    }
+
+    // ─── Ejecuciones programadas ─────────────────────────────────────────────
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ScheduleRequest {
+        @NotNull private Long projectId;
+        private Long moduleId;
+        @NotNull private Long assignedToId;
+        @NotBlank @Size(max = 150) private String title;
+        @Size(max = 500) private String notes;
+        @NotNull private RecurrenceType recurrenceType;
+        private Set<DayOfWeek> weekdays;
+        @Min(1) @Max(31) private Integer dayOfMonth;
+        @Min(1) private Integer intervalDays;
+        @NotNull private LocalDate startDate;
+        private LocalDate endDate;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ScheduleView {
+        private Long id;
+        private Long projectId;
+        private String projectName;
+        private Long moduleId;
+        private String moduleName;
+        private Long assignedToId;
+        private String assignedToName;
+        private String title;
+        private String notes;
+        private RecurrenceType recurrenceType;
+        private Set<DayOfWeek> weekdays;
+        private Integer dayOfMonth;
+        private Integer intervalDays;
+        private LocalDate startDate;
+        private LocalDate endDate;
+        private boolean active;
+        private String createdByName;
+        private LocalDateTime createdAt;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class OccurrenceView {
+        private Long id;
+        private LocalDate dueDate;
+        private Long scheduleId;
+        private String title;
+        private Long projectId;
+        private String projectName;
+        private Long moduleId;
+        private String moduleName;
+        private Long assignedToId;
+        private String assignedToName;
+        private OccurrenceStatus status;
+        private Long fulfilledByRunId;
+        private LocalDateTime fulfilledAt;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class AssignableUserView {
+        private Long id;
+        private String username;
+        private String fullName;
+    }
+
+    // ─── Notificaciones ──────────────────────────────────────────────────────
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class NotificationView {
+        private Long id;
+        private NotificationType type;
+        private String title;
+        private String message;
+        private Long occurrenceId;
+        private boolean read;
+        private LocalDateTime createdAt;
     }
 
     // ─── Ingesta ─────────────────────────────────────────────────────────────
