@@ -129,8 +129,10 @@ class RunControllerTest {
         mvc.perform(get("/api/runs/1")).andExpect(status().isForbidden());
     }
 
+    // 401, no un 4xx cualquiera: lo fija el authenticationEntryPoint de
+    // SecurityConfig y el panel depende del código exacto para volver al login.
     @Test
     void anonimoQuedaRechazado() throws Exception {
-        mvc.perform(get("/api/runs")).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/runs")).andExpect(status().isUnauthorized());
     }
 }

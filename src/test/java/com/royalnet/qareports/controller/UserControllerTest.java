@@ -147,4 +147,42 @@ class UserControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
            .andExpect(status().isNotFound());
     }
+
+    // El DaoAuthenticationProvider lanza LockedException por el accountLocked de
+    // QaUserDetailsService. Antes escapaba hasta el handler general y volvía como
+    // 500 "Error interno: User account is locked", que el panel mostraba tal cual
+    // al usuario en la pantalla de login.
+    @Test
+    @WithMockUser(username = "admin", roles = {"INFRA"})
+    void alUsuarioDesactivadoElLoginLeExplicaPorQueEnCastellano() throws Exception {
+        String json = NUEVO.replace("carla", "dada-de-baja");
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(json))
+           .andExpect(status().isOk());
+
+        Long id = userRepository.findByUsername("dada-de-baja").orElseThrow().getId();
+        mvc.perform(patch("/api/users/" + id + "/active")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+           .andExpect(status().isOk());
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"dada-de-baja\",\"password\":\"Password1!\"}"))
+           .andExpect(status().isForbidden())
+           .andExpect(jsonPath("$.message")
+                   .value("Tu usuario está desactivado. Contactá a infraestructura."));
+    }
+
+    // Un cuerpo que Jackson no puede leer es culpa de quien llama: antes de tener
+    // handler propio caía en el general y volvía como 500 con el detalle del parser.
+    @Test
+    @WithMockUser(username = "admin", roles = {"INFRA"})
+    void unCuerpoMalFormadoDaBadRequestYNoErrorInterno() throws Exception {
+        User objetivo = userRepository.save(User.builder()
+                .username("cuerpo-roto").email("cuerpo-roto@royalnet.com").password("hash")
+                .fullName("Cuerpo Roto").role(UserRole.VIEWER).build());
+
+        mvc.perform(patch("/api/users/" + objetivo.getId() + "/active")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":\"no-booleano\"}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es válido"));
+    }
 }

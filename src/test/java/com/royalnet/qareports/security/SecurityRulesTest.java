@@ -27,14 +27,19 @@ class SecurityRulesTest {
         {"username":"nuevo","email":"n@royalnet.com","password":"Password1!","fullName":"Nuevo QA"}
         """;
 
-    // Anónimo: sin authenticationEntryPoint explícito en SecurityConfig, Spring puede
-    // responder 401 o 403. Lo que se verifica es que quede rechazado, no el código exacto.
+    // Anónimo: 401, no 403. Lo fija el authenticationEntryPoint de SecurityConfig,
+    // y el código exacto es parte del contrato con el panel, que solo vuelve al
+    // login cuando ve un 401.
     @Test
     void elAltaAnonimaDeUsuariosQuedaRechazada() throws Exception {
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
-           .andExpect(status().is4xxClientError());
+           .andExpect(status().isUnauthorized());
     }
 
+    // Autenticado pero sin permisos: 403, no 401. Ese camino pasa por el
+    // AccessDeniedHandler y no por el entry point, así que agregar el entry point
+    // no lo cambió. La distinción es la que le permite al panel separar "volvé a
+    // entrar" de "no tenés permiso".
     @Test
     @WithMockUser(username = "ana", roles = {"QA_ANALYST", "VIEWER"})
     void unAnalistaNoPuedeGestionarUsuarios() throws Exception {
@@ -72,9 +77,9 @@ class SecurityRulesTest {
     @Test
     void laIngestaAnonimaQuedaRechazada() throws Exception {
         mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content("{}"))
-           .andExpect(status().is4xxClientError());
+           .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/sync/modules").contentType(MediaType.APPLICATION_JSON).content("{}"))
-           .andExpect(status().is4xxClientError());
+           .andExpect(status().isUnauthorized());
     }
 
     @Test

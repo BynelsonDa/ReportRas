@@ -81,11 +81,11 @@ class RunStatsControllerTest {
                 .andExpect(jsonPath("$.data.trend.length()").value(12));
     }
 
-    // 403 y no 401: SecurityConfig no declara un authenticationEntryPoint, así que
-    // el anónimo cae en el 403 de autorización. Es lo mismo que asserta
-    // RunControllerTest para /api/runs y /api/runs/{id}.
+    // 401 y no 403: al anónimo lo resuelve el authenticationEntryPoint de
+    // SecurityConfig. Ahí está la diferencia con unAnalistaNoPuedeVerLasMetricas,
+    // que sí está autenticado y por eso cae en el 403 del AccessDeniedHandler.
     @Test
     void sinSesionNoSeAccede() throws Exception {
-        mvc.perform(get("/api/runs/stats")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/runs/stats")).andExpect(status().isUnauthorized());
     }
 }
