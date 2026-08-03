@@ -18,7 +18,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -67,7 +66,13 @@ class QaUserDetailsService implements UserDetailsService {
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getUsername())
                 .password(user.getPassword())
-                .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())))
+                // La jerarquía se resuelve acá y no con un bean RoleHierarchy:
+                // Spring Security 6.2 no lo consulta desde authorizeHttpRequests
+                // (eso llegó en 6.3). Expandiendo en un solo lugar, ninguna regla
+                // futura de SecurityConfig puede olvidarse de INFRA.
+                .authorities(user.getRole().impliedRoles().stream()
+                        .map(rol -> new SimpleGrantedAuthority("ROLE_" + rol.name()))
+                        .toList())
                 .accountLocked(!user.isActive())
                 .build();
     }
