@@ -46,6 +46,11 @@ public class Dtos {
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class SetActiveRequest {
+        @NotNull private Boolean active;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
     public static class AuthResponse {
         private String token;
         private String username;

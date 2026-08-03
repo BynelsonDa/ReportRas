@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -94,5 +95,56 @@ class UserControllerTest {
            .andExpect(jsonPath("$.data[*].password").doesNotExist())
            .andExpect(content().string(org.hamcrest.Matchers.not(
                    org.hamcrest.Matchers.containsString("hash-secreto"))));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"INFRA"})
+    void desactivarUnUsuarioLoDejaInactivo() throws Exception {
+        User objetivo = userRepository.save(User.builder()
+                .username("a-dar-de-baja").email("baja@royalnet.com").password("hash")
+                .fullName("A Dar De Baja").role(UserRole.QA_ANALYST).build());
+
+        mvc.perform(patch("/api/users/" + objetivo.getId() + "/active")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.active").value(false));
+
+        assertThat(userRepository.findById(objetivo.getId()).orElseThrow().isActive()).isFalse();
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"INFRA"})
+    void reactivarUnUsuarioLoVuelveAHabilitar() throws Exception {
+        User objetivo = userRepository.save(User.builder()
+                .username("a-reactivar").email("reactivar@royalnet.com").password("hash")
+                .fullName("A Reactivar").role(UserRole.QA_ANALYST).active(false).build());
+
+        mvc.perform(patch("/api/users/" + objetivo.getId() + "/active")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":true}"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.active").value(true));
+    }
+
+    @Test
+    @WithMockUser(username = "el-mismo", roles = {"INFRA"})
+    void nadieSePuedeDesactivarASiMismo() throws Exception {
+        User yo = userRepository.save(User.builder()
+                .username("el-mismo").email("elmismo@royalnet.com").password("hash")
+                .fullName("El Mismo").role(UserRole.INFRA).build());
+
+        mvc.perform(patch("/api/users/" + yo.getId() + "/active")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("No podés desactivar tu propio usuario"));
+
+        assertThat(userRepository.findById(yo.getId()).orElseThrow().isActive()).isTrue();
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"INFRA"})
+    void desactivarUnUsuarioInexistenteDaNotFound() throws Exception {
+        mvc.perform(patch("/api/users/999999/active")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+           .andExpect(status().isNotFound());
     }
 }

@@ -4,10 +4,12 @@ import com.royalnet.qareports.dto.Dtos.*;
 import com.royalnet.qareports.entity.User;
 import com.royalnet.qareports.enums.UserRole;
 import com.royalnet.qareports.exception.BadRequestException;
+import com.royalnet.qareports.exception.ResourceNotFoundException;
 import com.royalnet.qareports.repository.UserRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
@@ -49,6 +51,25 @@ public class UserController {
                 .build();
 
         return ResponseEntity.ok(ApiResponse.ok("Usuario creado correctamente",
+                toResponse(userRepository.save(user))));
+    }
+
+    @PatchMapping("/{id}/active")
+    public ResponseEntity<ApiResponse<UserResponse>> cambiarActivo(
+            @PathVariable Long id,
+            @Valid @RequestBody SetActiveRequest req,
+            Authentication auth) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + id));
+
+        // Darse de baja a uno mismo dejaría al administrador afuera del panel, sin
+        // otra forma de volver a entrar que un UPDATE contra la base de producción.
+        if (!req.getActive() && user.getUsername().equals(auth.getName()))
+            throw new BadRequestException("No podés desactivar tu propio usuario");
+
+        user.setActive(req.getActive());
+        return ResponseEntity.ok(ApiResponse.ok("Usuario actualizado",
                 toResponse(userRepository.save(user))));
     }
 
