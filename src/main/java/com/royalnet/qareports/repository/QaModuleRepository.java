@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface QaModuleRepository extends JpaRepository<QaModule, Long> {
 
     Optional<QaModule> findByProjectAndName(Project project, String name);
+    List<QaModule> findByProjectOrderByNameAsc(Project project);
 
     List<QaModule> findByProjectTypeOrderByUpdatedAtDesc(ProjectType projectType);
 
