@@ -44,9 +44,14 @@ google:
     # ID de la carpeta raíz en Drive donde se guardarán los archivos QA
     root-folder-id: ${GOOGLE_DRIVE_ROOT_FOLDER_ID:your-drive-folder-id}
 
-# CORS (ajustar al host del frontend)
+# CORS. El default incluye el frontend desplegado a propósito: el origen público
+# del panel no es un secreto, y dejarlo acá evita que el despliegue dependa de que
+# alguien recuerde definir CORS_ORIGINS en el tablero del PaaS. Un origen mal puesto
+# ahí se manifiesta como un CORS bloqueado desde el navegador, sin ningún error en
+# los logs del servidor: es de los fallos más caros de diagnosticar.
+# La variable de entorno sigue teniendo precedencia cuando está definida.
 cors:
-  allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+  allowed-origins: ${CORS_ORIGINS:https://frontend-rasireport.onrender.com,http://localhost:3000,http://localhost:5173,http://localhost:5174}
 
 logging:
   level:

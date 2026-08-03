@@ -100,7 +100,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+        config.setAllowedOrigins(origenesPermitidos());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
@@ -108,6 +108,22 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
         return source;
+    }
+
+    /**
+     * Recorta cada origen y descarta los vacíos.
+     *
+     * Sin el trim, un espacio después de una coma —lo natural al escribir la lista
+     * en el tablero de un PaaS— deja el origen como " https://…", que no coincide
+     * con ninguna cabecera Origin real. El navegador reporta el mismo "No
+     * 'Access-Control-Allow-Origin'" que si el origen no estuviera configurado, así
+     * que el espacio es invisible y cuesta horas encontrarlo.
+     */
+    List<String> origenesPermitidos() {
+        return Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origen -> !origen.isEmpty())
+                .toList();
     }
 
     @Bean
