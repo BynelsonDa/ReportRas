@@ -7,6 +7,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,6 +27,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
+    private final UserDetailsChecker accountStatusChecker = new AccountStatusUserDetailsChecker();
 
     @Override
     protected void doFilterInternal(HttpServletRequest req,
@@ -34,11 +37,26 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (token != null && jwtUtils.validateToken(token)) {
             String username = jwtUtils.getUsernameFromToken(token);
             UserDetails user = userDetailsService.loadUserByUsername(username);
-            var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
-            auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
-            SecurityContextHolder.getContext().setAuthentication(auth);
+            // Los checks de cuenta los corre el DaoAuthenticationProvider durante
+            // el login, y este filtro no pasa por ahí. Sin repetirlos, dar de baja
+            // a alguien no surtiría efecto hasta que venza su token: 24 horas.
+            if (cuentaHabilitada(user)) {
+                var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
+                SecurityContextHolder.getContext().setAuthentication(auth);
+            }
         }
         chain.doFilter(req, res);
+    }
+
+    private boolean cuentaHabilitada(UserDetails user) {
+        try {
+            accountStatusChecker.check(user);
+            return true;
+        } catch (AccountStatusException e) {
+            logger.debug("Token rechazado por estado de la cuenta: " + e.getMessage());
+            return false;
+        }
     }
 
     private String parseJwt(HttpServletRequest req) {
