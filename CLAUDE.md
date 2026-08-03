@@ -34,7 +34,8 @@ mvn test -Dtest=ClassName#methodName
 
 The app expects PostgreSQL at `localhost:5432/qa_reports_db`. Schema is managed by Hibernate (`ddl-auto: update`).
 
-On first run, `DataInitializer` seeds an admin user: **username `admin` / password `Admin2026!`** (role `QA_LEAD`).
+On first run, `DataInitializer` seeds an admin user with username `admin`, role
+`INFRA`, and the password from the `ADMIN_PASSWORD` env var.
 
 ## Architecture
 
@@ -63,15 +64,26 @@ All HTTP responses are wrapped in `ApiResponse<T>` (fields: `success`, `message`
 
 - **`QaModule`** — core entity. Tracks a QA testing module with `name`, `projectType` (`ERP` or `MEDICAL`), `status`, `coverage` (0–100), `assignee`, and a `driveFolderId` pointing to its folder in Google Drive.
 - **`ModuleFile`** — evidence files (e.g. Playwright recordings) attached to a module. Stores `driveFileId` and `driveViewUrl`; the actual bytes live in Google Drive.
-- **`User`** — authentication principal with roles `QA_LEAD` or `QA_ANALYST`.
+- **`User`** — authentication principal. Single `role` column; the hierarchy is
+  resolved at authentication time, not in the database.
 
 ### Security model
 
-JWT stateless auth. `JwtAuthFilter` validates the `Authorization: Bearer <token>` header on every request. Roles are enforced at HTTP method level in `SecurityConfig`:
+JWT stateless auth. `JwtAuthFilter` validates the `Authorization: Bearer <token>`
+header on every request and rejects tokens of deactivated accounts. Roles are
+hierarchical — `QaUserDetailsService` expands a user's single `role` into all the
+authorities it implies (`UserRole.impliedRoles()`), so a rule written for
+`QA_LEAD` also admits `INFRA`:
 
-- `QA_LEAD` — full access including DELETE and user management.
-- `QA_ANALYST` — can create/update modules and upload files; cannot delete.
-- Any authenticated user — read-only access to modules and stats.
+- `INFRA` — infrastructure admin. Everything `QA_LEAD` can do, plus user
+  management under `/api/users/**`.
+- `QA_LEAD` — full QA access including DELETE.
+- `QA_ANALYST` — can create/update modules, upload files, and ingest RunQA runs.
+- `VIEWER` — read-only.
+
+Note: `@WithMockUser(roles = {"INFRA"})` in tests does NOT go through
+`QaUserDetailsService`, so it does not expand. Tests must list every role
+explicitly.
 
 ### Google Drive integration
 

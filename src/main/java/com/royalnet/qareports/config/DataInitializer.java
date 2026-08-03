@@ -28,12 +28,12 @@ public class DataInitializer implements CommandLineRunner {
                     .username("admin")
                     .email("admin@royalnet.com")
                     .password(passwordEncoder.encode(adminPassword))
-                    .fullName("QA Lead Admin")
-                    .role(UserRole.QA_LEAD)
+                    .fullName("Administrador de Infraestructura")
+                    .role(UserRole.INFRA)
                     .active(true)
                     .build();
             userRepository.save(admin);
-            log.info("Usuario admin creado — user: admin (contraseña tomada de ADMIN_PASSWORD)");
+            log.info("Usuario admin creado — user: admin, rol: INFRA (contraseña tomada de ADMIN_PASSWORD)");
         }
     }
 }

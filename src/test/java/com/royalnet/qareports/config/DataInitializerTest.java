@@ -2,6 +2,7 @@ package com.royalnet.qareports.config;
 
 import com.royalnet.qareports.TestSupport;
 import com.royalnet.qareports.entity.User;
+import com.royalnet.qareports.enums.UserRole;
 import com.royalnet.qareports.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,5 +29,13 @@ class DataInitializerTest {
         User admin = userRepository.findByUsername("admin").orElseThrow();
 
         assertThat(passwordEncoder.matches(adminPassword, admin.getPassword())).isTrue();
+    }
+
+    @Test
+    void elAdminSeSiembraConRolInfra() {
+        User admin = userRepository.findByUsername("admin").orElseThrow();
+
+        assertThat(admin.getRole()).isEqualTo(UserRole.INFRA);
+        assertThat(admin.isActive()).isTrue();
     }
 }
