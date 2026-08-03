@@ -1537,9 +1537,41 @@ git commit -m "feat(usuarios): pantalla de gestión de usuarios para infraestruc
 
 ## Orden de despliegue
 
-1. Mergear y desplegar el backend (tareas 1–5).
-2. **Correr `migrations/2026-08-03-rol-infra.sql` contra la base de Render ANTES de que arranque la versión nueva**, o el primer intento de crear un usuario `INFRA` desde el panel falla por el CHECK constraint.
-3. Verificar con las consultas del pie del script.
-4. Desplegar el frontend (tareas 6–7).
+**Frontend primero, después backend, y la migración inmediatamente después del backend.**
 
-El paso 2 no es opcional y no se ejecuta solo: no hay Flyway ni Liquibase en el proyecto.
+1. **Desplegar el frontend (tareas 6–7).**
+2. **Desplegar el backend (tareas 1–5).**
+3. **Correr `migrations/2026-08-03-rol-infra.sql` contra la base de Render**, apenas el backend nuevo esté arriba.
+4. Verificar con las consultas del pie del script.
+
+### Por qué en ese orden
+
+**El frontend va primero porque el viejo no tolera un `admin` que sea INFRA.** El
+frontend anterior corta el login con `sesion.role !== 'QA_LEAD'`: apenas la
+migración pone `admin.role = 'INFRA'`, ese `admin` queda afuera del panel hasta
+que aterrice el despliegue del frontend. Desplegándolo primero, esa ventana no
+existe.
+
+**Adelantar el frontend no rompe nada contra el backend viejo**, que es lo que
+lo vuelve seguro: es un no-op estricto mientras `admin` siga siendo `QA_LEAD`.
+`puedeEntrarAlPanel` acepta `QA_LEAD`, `etiquetaDeRol('QA_LEAD')` sigue
+resolviendo, y `puedeGestionarUsuarios('QA_LEAD')` da `false`, así que la
+pestaña Usuarios no se dibuja y `/api/users` —que en el backend viejo no
+existe— no se llama nunca.
+
+**La migración va después del backend, y el hueco entre los dos hay que
+mantenerlo corto.** Corrida antes, queda una ventana en la que la base ya dice
+`INFRA` pero el backend viejo sigue en línea: el login de `admin` revienta en
+`UserRole.valueOf("INFRA")`, porque ese enum todavía no conoce el valor.
+Corriéndola inmediatamente después de que el backend nuevo esté arriba, esa
+ventana se reduce a nada.
+
+El costo de invertir el orden respecto de la versión anterior de este plan es
+acotado y conocido: entre el paso 2 y el 3 el backend nuevo ya está en línea
+pero el CHECK constraint sigue siendo el viejo, así que crear un usuario `INFRA`
+desde el panel falla hasta que corra la migración. Es una operación que nadie
+hace en el minuto siguiente al despliegue; que `admin` no pueda entrar al panel,
+en cambio, duele desde el primer segundo.
+
+El paso 3 no es opcional y no se ejecuta solo: no hay Flyway ni Liquibase en el
+proyecto.

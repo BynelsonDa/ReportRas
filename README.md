@@ -32,6 +32,7 @@ Crea un archivo `.env` o configura variables del sistema:
 DB_USERNAME=qa_user
 DB_PASSWORD=tu_password
 JWT_SECRET=una-cadena-secreta-muy-larga-minimo-32-chars
+ADMIN_PASSWORD=la-que-elijas-para-el-usuario-admin
 GOOGLE_CREDENTIALS_PATH=classpath:google-credentials.json
 GOOGLE_DRIVE_ROOT_FOLDER_ID=id-de-tu-carpeta-en-drive
 CORS_ORIGINS=http://localhost:3000
@@ -65,8 +66,8 @@ El servidor arranca en `http://localhost:8080`
 
 **Usuario inicial creado automáticamente:**
 - Usuario: `admin`
-- Contraseña: `Admin2026!`
-- Rol: `QA_LEAD`
+- Contraseña: la de la variable de entorno `ADMIN_PASSWORD` (obligatoria, sin valor por defecto: si falta, la app no arranca)
+- Rol: `INFRA`
 
 ---
 
@@ -77,13 +78,14 @@ El servidor arranca en `http://localhost:8080`
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | POST | `/api/auth/login` | Login → devuelve JWT |
-| POST | `/api/auth/register` | Registrar nuevo usuario |
+
+> El alta de usuarios ya no vive acá: `POST /api/auth/register` fue eliminado y lo reemplaza `POST /api/users`, restringido a `INFRA`. Ver [Usuarios](#usuarios).
 
 **Login request:**
 ```json
 {
   "username": "admin",
-  "password": "Admin2026!"
+  "password": "la-de-ADMIN_PASSWORD"
 }
 ```
 
@@ -94,12 +96,78 @@ El servidor arranca en `http://localhost:8080`
   "data": {
     "token": "eyJhbGci...",
     "username": "admin",
-    "fullName": "QA Lead Admin",
-    "role": "QA_LEAD",
+    "fullName": "Administrador de Infraestructura",
+    "role": "INFRA",
     "type": "Bearer"
   }
 }
 ```
+
+**Errores del login:**
+
+| Código | Cuándo | `message` |
+|--------|--------|-----------|
+| 401 | Usuario o contraseña incorrectos | `Credenciales incorrectas` |
+| 403 | La cuenta está desactivada (`active = false`) | `Tu usuario está desactivado. Contactá a infraestructura.` |
+
+---
+
+### Usuarios
+
+> Todos requieren header: `Authorization: Bearer {token}` y **rol `INFRA`**. Cualquier otro rol autenticado recibe `403`; sin token, `401`.
+
+| Método | Ruta | Descripción | Roles |
+|--------|------|-------------|-------|
+| GET | `/api/users` | Listar todas las cuentas | INFRA |
+| POST | `/api/users` | Crear una cuenta | INFRA |
+| PATCH | `/api/users/{id}/active` | Activar o desactivar una cuenta | INFRA |
+
+**Crear usuario:**
+```json
+{
+  "username": "carla",
+  "email": "carla@royalnet.com",
+  "password": "Password1!",
+  "fullName": "Carla QA",
+  "role": "QA_ANALYST"
+}
+```
+
+`role` es opcional y por defecto queda en `QA_ANALYST`. La contraseña se guarda con BCrypt y **ninguna respuesta la devuelve**. El usuario nace con `active = true`.
+
+**Respuesta (igual en los tres endpoints, `data` es una lista en el GET):**
+```json
+{
+  "success": true,
+  "message": "Usuario creado correctamente",
+  "data": {
+    "id": 4,
+    "username": "carla",
+    "email": "carla@royalnet.com",
+    "fullName": "Carla QA",
+    "role": "QA_ANALYST",
+    "active": true,
+    "createdAt": "2026-08-03T10:12:00"
+  }
+}
+```
+
+**Activar / desactivar:**
+```json
+{
+  "active": false
+}
+```
+
+Desactivar corta el acceso de inmediato: el JWT que la cuenta ya tenía deja de servir sin esperar a que venza, y su próximo login responde `403`.
+
+**Errores:**
+
+| Código | Cuándo | `message` |
+|--------|--------|-----------|
+| 400 | Username o email ya usados | `El nombre de usuario ya existe` / `El email ya está registrado` |
+| 400 | Intento de desactivarse a uno mismo | `No podés desactivar tu propio usuario` |
+| 404 | El `id` no existe | `Usuario no encontrado: {id}` |
 
 ---
 
@@ -204,16 +272,22 @@ Para automatizar la subida de grabaciones desde Playwright:
 
 ## Roles y permisos
 
-| Acción | QA_LEAD | QA_ANALYST | VIEWER |
-|--------|---------|------------|--------|
-| Ver módulos | ✅ | ✅ | ✅ |
-| Crear módulo | ✅ | ✅ | ❌ |
-| Editar módulo | ✅ | ✅ | ❌ |
-| Cambiar estado | ✅ | ✅ | ❌ |
-| Eliminar módulo | ✅ | ❌ | ❌ |
-| Subir archivos | ✅ | ✅ | ❌ |
-| Eliminar archivos | ✅ | ❌ | ❌ |
-| Registrar usuarios | ✅ | ❌ | ❌ |
+Los roles son jerárquicos: `INFRA` → `QA_LEAD` → `QA_ANALYST` → `VIEWER`. Cada
+usuario tiene **un solo** rol en la base; la jerarquía se expande al autenticarse,
+así que `INFRA` puede todo lo del líder de QA —incluida la ingesta desde los
+escritorios RunQA— más la gestión de usuarios.
+
+| Acción | INFRA | QA_LEAD | QA_ANALYST | VIEWER |
+|--------|-------|---------|------------|--------|
+| Ver módulos | ✅ | ✅ | ✅ | ✅ |
+| Crear módulo | ✅ | ✅ | ✅ | ❌ |
+| Editar módulo | ✅ | ✅ | ✅ | ❌ |
+| Cambiar estado | ✅ | ✅ | ✅ | ❌ |
+| Eliminar módulo | ✅ | ✅ | ❌ | ❌ |
+| Subir archivos | ✅ | ✅ | ✅ | ❌ |
+| Eliminar archivos | ✅ | ✅ | ❌ | ❌ |
+| Ingerir corridas de RunQA | ✅ | ✅ | ✅ | ❌ |
+| Gestionar usuarios (`/api/users`) | ✅ | ❌ | ❌ | ❌ |
 
 ---
 
@@ -227,7 +301,8 @@ qa-reports-backend/
 │   │   ├── GoogleDriveConfig.java    # Bean de Google Drive
 │   │   └── DataInitializer.java      # Usuario admin inicial
 │   ├── controller/
-│   │   ├── AuthController.java       # Login / Register
+│   │   ├── AuthController.java       # Login
+│   │   ├── UserController.java       # Alta / listado / baja de usuarios (INFRA)
 │   │   └── ModuleController.java     # CRUD módulos + archivos
 │   ├── dto/
 │   │   └── Dtos.java                 # Todos los DTOs

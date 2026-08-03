@@ -58,6 +58,13 @@ com.royalnet.qareports
 
 `Controller → QaModuleService (interface) → QaModuleServiceImpl → Repository + GoogleDriveService`
 
+**Deliberate exception: `UserController` injects `UserRepository` and
+`PasswordEncoder` directly, with no service in between.** Its three operations
+(list, create, toggle `active`) are thin CRUD with no domain logic worth hosting:
+a `UserService` would be a pass-through that only adds a file to read. This was
+prescribed by the INFRA-role plan, not an oversight — but it is the exception, not
+the precedent. New controllers still go through a service.
+
 All HTTP responses are wrapped in `ApiResponse<T>` (fields: `success`, `message`, `data`). Exceptions thrown as `ResourceNotFoundException` (→ 404) or `BadRequestException` (→ 400) are handled centrally by `GlobalExceptionHandler`.
 
 ### Domain model
@@ -84,6 +91,12 @@ authorities it implies (`UserRole.impliedRoles()`), so a rule written for
 Note: `@WithMockUser(roles = {"INFRA"})` in tests does NOT go through
 `QaUserDetailsService`, so it does not expand. Tests must list every role
 explicitly.
+
+Unauthenticated requests return **401** (via the `authenticationEntryPoint` in
+`SecurityConfig`); authenticated-but-unauthorized ones return **403** (via the
+default `AccessDeniedHandler`). The split is a contract with the frontend, which
+returns the user to the login screen on 401 only — without the explicit entry
+point Spring 6.2 would answer 401-worthy cases with an empty-bodied 403.
 
 ### Google Drive integration
 
