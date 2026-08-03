@@ -30,23 +30,43 @@ class SecurityRulesTest {
     // Anónimo: sin authenticationEntryPoint explícito en SecurityConfig, Spring puede
     // responder 401 o 403. Lo que se verifica es que quede rechazado, no el código exacto.
     @Test
-    void elRegistroAnonimoQuedaRechazado() throws Exception {
-        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
+    void elAltaAnonimaDeUsuariosQuedaRechazada() throws Exception {
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
            .andExpect(status().is4xxClientError());
     }
 
     @Test
-    @WithMockUser(username = "ana", roles = {"QA_ANALYST"})
-    void unAnalistaNoPuedeRegistrarUsuarios() throws Exception {
-        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
+    @WithMockUser(username = "ana", roles = {"QA_ANALYST", "VIEWER"})
+    void unAnalistaNoPuedeGestionarUsuarios() throws Exception {
+        mvc.perform(get("/api/users")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
            .andExpect(status().isForbidden());
     }
 
+    // Cambio deliberado de permisos: el QA_LEAD podía crear usuarios vía
+    // /api/auth/register y ahora no. La gestión de usuarios es solo de INFRA.
     @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD"})
-    void elLeadSiPuedeRegistrarUsuarios() throws Exception {
-        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
+    @WithMockUser(username = "lead", roles = {"QA_LEAD", "QA_ANALYST", "VIEWER"})
+    void elLeadYaNoPuedeGestionarUsuarios() throws Exception {
+        mvc.perform(get("/api/users")).andExpect(status().isForbidden());
+    }
+
+    // @WithMockUser no pasa por QaUserDetailsService, así que no expande la
+    // jerarquía: hay que listar los cuatro roles a mano. Un JWT real sí la expande
+    // (lo cubre QaUserDetailsServiceTest).
+    @Test
+    @WithMockUser(username = "infra", roles = {"INFRA", "QA_LEAD", "QA_ANALYST", "VIEWER"})
+    void infraGestionaUsuariosYTambienIngiereCorridasDeRunQa() throws Exception {
+        mvc.perform(get("/api/users")).andExpect(status().isOk());
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
            .andExpect(status().isOk());
+        // La ingesta de RunQA, que es el motivo de todo esto: con "{}" el cuerpo
+        // es inválido, pero lo que se verifica es que INFRA atraviesa la
+        // autorización y no rebota con 403.
+        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content("{}"))
+           .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/sync/modules").contentType(MediaType.APPLICATION_JSON).content("{}"))
+           .andExpect(status().isBadRequest());
     }
 
     @Test

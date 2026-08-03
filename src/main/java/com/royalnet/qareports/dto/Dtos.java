@@ -25,12 +25,24 @@ public class Dtos {
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
-    public static class RegisterRequest {
+    public static class CreateUserRequest {
         @NotBlank @Size(min=3, max=50) private String username;
         @NotBlank @Email                private String email;
         @NotBlank @Size(min=8)          private String password;
         @NotBlank @Size(max=100)        private String fullName;
         private UserRole role;
+    }
+
+    /** Vista de un usuario hacia afuera. Nunca lleva la contraseña, ni su hash. */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class UserResponse {
+        private Long id;
+        private String username;
+        private String email;
+        private String fullName;
+        private UserRole role;
+        private boolean active;
+        private LocalDateTime createdAt;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

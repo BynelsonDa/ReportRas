@@ -42,16 +42,14 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Solo el login es público; el alta de usuarios la hace el QA_LEAD.
+                // Solo el login es público; el alta de usuarios la hace INFRA.
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/register").hasRole("QA_LEAD")
                 // Ingesta desde los escritorios RunQA
                 .requestMatchers(HttpMethod.POST, "/api/runs").hasAnyRole("QA_LEAD", "QA_ANALYST")
                 .requestMatchers(HttpMethod.POST, "/api/sync/**").hasAnyRole("QA_LEAD", "QA_ANALYST")
-                // Solo QA_LEAD puede crear/eliminar usuarios
-                .requestMatchers(HttpMethod.POST, "/api/users/**").hasRole("QA_LEAD")
-                .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasRole("QA_LEAD")
+                // Gestión de usuarios: solo infraestructura. Cubre GET, POST y PATCH.
+                .requestMatchers("/api/users/**").hasRole("INFRA")
                 // Todos los autenticados pueden ver módulos
                 .requestMatchers(HttpMethod.GET, "/api/modules/**").authenticated()
                 // Crear/modificar módulos: QA_LEAD y QA_ANALYST
