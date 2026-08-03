@@ -9,6 +9,7 @@ import java.util.List;
 
 public interface QaModuleService {
     List<ModuleResponse> getModulesByProject(ProjectType projectType, ModuleStatus status);
+    List<ModuleOptionResponse> getModuleOptionsByProject(Long projectId);
     ModuleResponse getModuleById(Long id);
     ModuleResponse createModule(ModuleRequest request, String username);
     ModuleResponse updateModule(Long id, ModuleRequest request);

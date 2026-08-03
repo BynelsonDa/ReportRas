@@ -2,12 +2,14 @@ package com.royalnet.qareports.service.impl;
 
 import com.royalnet.qareports.dto.Dtos.*;
 import com.royalnet.qareports.entity.ModuleFile;
+import com.royalnet.qareports.entity.Project;
 import com.royalnet.qareports.entity.QaModule;
 import com.royalnet.qareports.entity.User;
 import com.royalnet.qareports.enums.ModuleStatus;
 import com.royalnet.qareports.enums.ProjectType;
 import com.royalnet.qareports.exception.ResourceNotFoundException;
 import com.royalnet.qareports.repository.ModuleFileRepository;
+import com.royalnet.qareports.repository.ProjectRepository;
 import com.royalnet.qareports.repository.QaModuleRepository;
 import com.royalnet.qareports.repository.UserRepository;
 import com.royalnet.qareports.service.GoogleDriveService;
@@ -30,6 +32,7 @@ public class QaModuleServiceImpl implements QaModuleService {
 
     private final QaModuleRepository moduleRepository;
     private final ModuleFileRepository fileRepository;
+    private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final GoogleDriveService driveService;
 
@@ -41,6 +44,19 @@ public class QaModuleServiceImpl implements QaModuleService {
                 : moduleRepository.findByProjectTypeOrderByUpdatedAtDesc(projectType);
 
         return modules.stream().map(this::toResponse).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ModuleOptionResponse> getModuleOptionsByProject(Long projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Proyecto no encontrado"));
+        return moduleRepository.findByProjectOrderByNameAsc(project).stream()
+                .map(module -> ModuleOptionResponse.builder()
+                        .id(module.getId())
+                        .name(module.getName())
+                        .build())
+                .toList();
     }
 
     @Override
