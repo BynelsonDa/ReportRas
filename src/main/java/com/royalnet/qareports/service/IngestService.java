@@ -37,6 +37,7 @@ public class IngestService {
     private final TestRunRepository runRepository;
     private final TestResultRepository resultRepository;
     private final UserRepository userRepository;
+    private final ExecutionMatchingService executionMatchingService;
 
     /** El repo es la fuente de verdad: si no conocemos el proyecto, se crea. */
     public Project resolveProject(String repoUrl, String projectName) {
@@ -101,6 +102,8 @@ public class IngestService {
                 .durationMs(req.getDurationMs())
                 .discardedByQa(req.isDiscardedByQa())
                 .build());
+
+        executionMatchingService.tryFulfill(run);
 
         Set<QaModule> modulosTocados = new HashSet<>();
         List<RunTestDto> tests = req.getTests() != null ? req.getTests() : List.of();
