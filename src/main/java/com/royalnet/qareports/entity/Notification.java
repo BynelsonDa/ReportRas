@@ -2,7 +2,6 @@ package com.royalnet.qareports.entity;
 import com.royalnet.qareports.enums.NotificationType;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 @Entity @Table(name="notifications") @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Notification {
@@ -13,5 +12,5 @@ public class Notification {
  @Column(nullable=false,length=500) private String message;
  @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="occurrence_id") private ExecutionOccurrence occurrence;
  @Column(nullable=false) @Builder.Default private boolean read=false;
- @CreationTimestamp private LocalDateTime createdAt;
+ private LocalDateTime createdAt;
 }

@@ -17,11 +17,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,6 +44,7 @@ class OccurrenceMaterializerTest {
     @Autowired private ExecutionOccurrenceRepository occurrences;
     @Autowired private ProjectRepository projects;
     @Autowired private UserRepository users;
+    @Autowired private Clock businessClock;
 
     private ExecutionSchedule crearSchedule() {
         Project p = projects.save(Project.builder().name("Proyecto X").repoUrl("https://git/mat-" + System.nanoTime()).build());
@@ -78,5 +87,43 @@ class OccurrenceMaterializerTest {
         var recargada = occurrences.findById(unaFutura.getId());
         assertThat(recargada).isPresent();
         assertThat(recargada.get().getStatus()).isEqualTo(OccurrenceStatus.ON_TIME);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void dosMaterializacionesConcurrentesNoChocanNiDuplicanFechas() throws Exception {
+        ExecutionSchedule schedule = crearSchedule();
+        LocalDate hoy = LocalDate.now(businessClock);
+        int fechasEsperadas = OccurrenceGenerator.datesInRange(
+                schedule, hoy, hoy.plusDays(OccurrenceMaterializer.WINDOW_DAYS)).size();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch inicio = new CountDownLatch(1);
+
+        try {
+            Future<?> primera = executor.submit(() -> extenderAlLiberar(inicio, schedule));
+            Future<?> segunda = executor.submit(() -> extenderAlLiberar(inicio, schedule));
+            inicio.countDown();
+            primera.get(30, TimeUnit.SECONDS);
+            segunda.get(30, TimeUnit.SECONDS);
+
+            assertThat(occurrences.findByScheduleOrderByDueDateDesc(schedule)).hasSize(fechasEsperadas);
+        } finally {
+            executor.shutdownNow();
+            List<ExecutionOccurrence> generadas = occurrences.findByScheduleOrderByDueDateDesc(schedule);
+            occurrences.deleteAll(generadas);
+            schedules.deleteById(schedule.getId());
+            projects.deleteById(schedule.getProject().getId());
+            users.deleteById(schedule.getAssignedTo().getId());
+        }
+    }
+
+    private void extenderAlLiberar(CountDownLatch inicio, ExecutionSchedule schedule) {
+        try {
+            inicio.await();
+            materializer.extendWindow(schedule);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 }

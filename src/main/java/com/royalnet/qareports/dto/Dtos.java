@@ -212,6 +212,7 @@ public class Dtos {
         private String title;
         private String message;
         private Long occurrenceId;
+        private LocalDate dueDate;
         private boolean read;
         private LocalDateTime createdAt;
     }

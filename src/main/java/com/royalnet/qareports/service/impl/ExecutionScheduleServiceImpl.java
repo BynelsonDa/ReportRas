@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -30,6 +31,7 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
     private final QaModuleRepository moduleRepository;
     private final UserRepository userRepository;
     private final OccurrenceMaterializer materializer;
+    private final Clock businessClock;
 
     @Override
     public ScheduleView createSchedule(ScheduleRequest request, String username) {
@@ -93,11 +95,11 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
         schedule = scheduleRepository.save(schedule);
 
         if (active) {
-            materializer.extendWindow(schedule);
+            materializer.reactivateFuture(schedule);
         } else {
             List<ExecutionOccurrence> futureOccurrences = occurrenceRepository
                     .findByScheduleAndDueDateGreaterThanEqualAndStatus(
-                            schedule, LocalDate.now(), OccurrenceStatus.SCHEDULED);
+                            schedule, LocalDate.now(businessClock), OccurrenceStatus.SCHEDULED);
             futureOccurrences.forEach(occurrence -> occurrence.setStatus(OccurrenceStatus.CANCELLED));
             occurrenceRepository.saveAll(futureOccurrences);
         }

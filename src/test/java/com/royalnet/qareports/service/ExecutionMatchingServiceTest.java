@@ -6,6 +6,7 @@ import com.royalnet.qareports.dto.Dtos.ScheduleRequest;
 import com.royalnet.qareports.entity.ExecutionOccurrence;
 import com.royalnet.qareports.entity.ExecutionSchedule;
 import com.royalnet.qareports.entity.Project;
+import com.royalnet.qareports.entity.TestRun;
 import com.royalnet.qareports.entity.User;
 import com.royalnet.qareports.enums.OccurrenceStatus;
 import com.royalnet.qareports.enums.RecurrenceType;
@@ -13,16 +14,24 @@ import com.royalnet.qareports.enums.UserRole;
 import com.royalnet.qareports.repository.ExecutionOccurrenceRepository;
 import com.royalnet.qareports.repository.ExecutionScheduleRepository;
 import com.royalnet.qareports.repository.ProjectRepository;
+import com.royalnet.qareports.repository.TestRunRepository;
 import com.royalnet.qareports.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,7 +46,9 @@ class ExecutionMatchingServiceTest {
     @Autowired private ExecutionOccurrenceRepository occurrenceRepository;
     @Autowired private ProjectRepository projectRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private TestRunRepository runRepository;
     @Autowired private IngestService ingestService;
+    @Autowired private ExecutionMatchingService matchingService;
 
     private User crearUsuario(String username) {
         return userRepository.save(User.builder().username(username).email(username + "@royalnet.com")
@@ -107,5 +118,84 @@ class ExecutionMatchingServiceTest {
 
         ExecutionOccurrence occurrencia = occurrenceRepository.findByScheduleOrderByDueDateDesc(schedule).get(0);
         assertThat(occurrencia.getStatus()).isEqualTo(OccurrenceStatus.LATE);
+    }
+
+    @Test
+    void dosCorridasDelMismoUsuarioProyectoYDiaSoloCierranLaMasAntigua() {
+        User pepito = crearUsuario("pepito-match-dia");
+        Project proyecto = projectRepository.save(Project.builder()
+                .name("P mismo día").repoUrl("https://git/match-dia").build());
+        ExecutionSchedule schedule = scheduleRepository.save(ExecutionSchedule.builder()
+                .project(proyecto).assignedTo(pepito).title("Regresión diaria")
+                .recurrenceType(RecurrenceType.ONCE).startDate(LocalDate.now()).build());
+        ExecutionOccurrence masAntigua = occurrenceRepository.save(ExecutionOccurrence.builder()
+                .schedule(schedule).dueDate(LocalDate.now().minusDays(1))
+                .project(proyecto).assignedTo(pepito).status(OccurrenceStatus.OVERDUE).build());
+        ExecutionOccurrence siguiente = occurrenceRepository.save(ExecutionOccurrence.builder()
+                .schedule(schedule).dueDate(LocalDate.now())
+                .project(proyecto).assignedTo(pepito).status(OccurrenceStatus.SCHEDULED).build());
+
+        ingestService.ingestRun(run("https://git/match-dia", "run-match-dia-1"), "pepito-match-dia");
+        ingestService.ingestRun(run("https://git/match-dia", "run-match-dia-2"), "pepito-match-dia");
+
+        List<ExecutionOccurrence> recargadas = occurrenceRepository.findByScheduleOrderByDueDateDesc(schedule);
+        assertThat(recargadas).filteredOn(o -> o.getFulfilledByRun() != null).hasSize(1);
+        assertThat(occurrenceRepository.findById(masAntigua.getId()).orElseThrow().getStatus())
+                .isEqualTo(OccurrenceStatus.LATE);
+        assertThat(occurrenceRepository.findById(siguiente.getId()).orElseThrow().getStatus())
+                .isEqualTo(OccurrenceStatus.SCHEDULED);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void dosIntentosConcurrentesReportanUnSoloMatchSinSobrescribirlo() throws Exception {
+        User pepito = crearUsuario("pepito-match-concurrente");
+        Project proyecto = projectRepository.save(Project.builder()
+                .name("P concurrente").repoUrl("https://git/match-concurrente").build());
+        ExecutionSchedule schedule = scheduleRepository.save(ExecutionSchedule.builder()
+                .project(proyecto).assignedTo(pepito).title("Regresión concurrente")
+                .recurrenceType(RecurrenceType.ONCE).startDate(LocalDate.now()).build());
+        ExecutionOccurrence masAntigua = occurrenceRepository.save(ExecutionOccurrence.builder()
+                .schedule(schedule).dueDate(LocalDate.now().minusDays(1))
+                .project(proyecto).assignedTo(pepito).status(OccurrenceStatus.OVERDUE).build());
+        ExecutionOccurrence siguiente = occurrenceRepository.save(ExecutionOccurrence.builder()
+                .schedule(schedule).dueDate(LocalDate.now())
+                .project(proyecto).assignedTo(pepito).status(OccurrenceStatus.SCHEDULED).build());
+        LocalDateTime recibido = LocalDateTime.now();
+        TestRun primera = runRepository.save(TestRun.builder().runId("run-match-concurrente-1")
+                .project(proyecto).user(pepito).receivedAt(recibido).build());
+        TestRun segunda = runRepository.save(TestRun.builder().runId("run-match-concurrente-2")
+                .project(proyecto).user(pepito).receivedAt(recibido.plusNanos(1)).build());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch inicio = new CountDownLatch(1);
+        try {
+            Future<Boolean> primero = executor.submit(() -> intentarAlLiberar(inicio, primera));
+            Future<Boolean> segundo = executor.submit(() -> intentarAlLiberar(inicio, segunda));
+            inicio.countDown();
+
+            assertThat(List.of(primero.get(30, TimeUnit.SECONDS), segundo.get(30, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+            assertThat(occurrenceRepository.findById(masAntigua.getId()).orElseThrow().getFulfilledByRun()).isNotNull();
+            assertThat(occurrenceRepository.findById(siguiente.getId()).orElseThrow().getStatus())
+                    .isEqualTo(OccurrenceStatus.SCHEDULED);
+        } finally {
+            executor.shutdownNow();
+            occurrenceRepository.deleteAllById(List.of(masAntigua.getId(), siguiente.getId()));
+            scheduleRepository.deleteById(schedule.getId());
+            runRepository.deleteAllById(List.of(primera.getId(), segunda.getId()));
+            projectRepository.deleteById(proyecto.getId());
+            userRepository.deleteById(pepito.getId());
+        }
+    }
+
+    private boolean intentarAlLiberar(CountDownLatch inicio, TestRun run) {
+        try {
+            inicio.await();
+            return matchingService.tryFulfill(run);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 }

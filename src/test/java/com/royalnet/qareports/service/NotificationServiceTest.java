@@ -61,6 +61,7 @@ class NotificationServiceTest {
         List<NotificationView> dePepito = notificationService.listMine("pepito-n1", false);
         assertThat(dePepito).hasSize(1);
         assertThat(dePepito.get(0).isRead()).isFalse();
+        assertThat(dePepito.get(0).getDueDate()).isEqualTo(occ.getDueDate());
 
         assertThatThrownBy(() -> notificationService.markRead(dePepito.get(0).getId(), "otro-n1"))
                 .isInstanceOf(ResourceNotFoundException.class);

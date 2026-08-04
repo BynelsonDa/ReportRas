@@ -98,4 +98,60 @@ class ExecutionScheduleServiceTest {
         assertThat(occurrences.findByScheduleAndDueDateGreaterThanEqualAndStatus(schedule, LocalDate.now(), OccurrenceStatus.SCHEDULED)).isEmpty();
         assertThat(occurrences.findByScheduleOrderByDueDateDesc(schedule)).isNotEmpty();
     }
+
+    @Test
+    void reanudarReabreFechasVigentesYRefrescaSusSnapshots() {
+        ScheduleRequest inicial = base().recurrenceType(RecurrenceType.WEEKLY)
+                .weekdays(Set.of(DayOfWeek.MONDAY)).build();
+        ScheduleView vista = service.createSchedule(inicial, "admin");
+        ExecutionSchedule schedule = scheduleRepository.findById(vista.getId()).orElseThrow();
+        ExecutionOccurrence cancelable = occurrences.findByScheduleAndDueDateGreaterThanEqualAndStatus(
+                schedule, LocalDate.now(), OccurrenceStatus.SCHEDULED).get(0);
+
+        service.setActive(vista.getId(), false);
+        Project nuevoProyecto = projects.save(Project.builder().name("Proyecto nuevo")
+                .repoUrl("https://git/svc-reactivar-" + System.nanoTime()).build());
+        User nuevoAsignado = users.save(User.builder().username("qa-reactivar-" + System.nanoTime())
+                .email(System.nanoTime() + "@royalnet.com").password("hash").fullName("QA Nuevo")
+                .role(UserRole.QA_ANALYST).active(true).build());
+        ScheduleRequest editado = ScheduleRequest.builder()
+                .projectId(nuevoProyecto.getId()).assignedToId(nuevoAsignado.getId())
+                .title("Regresión editada").recurrenceType(RecurrenceType.WEEKLY)
+                .weekdays(Set.of(DayOfWeek.MONDAY)).startDate(LocalDate.now()).build();
+        service.updateSchedule(vista.getId(), editado);
+
+        service.setActive(vista.getId(), true);
+
+        ExecutionOccurrence reabierta = occurrences.findById(cancelable.getId()).orElseThrow();
+        assertThat(reabierta.getStatus()).isEqualTo(OccurrenceStatus.SCHEDULED);
+        assertThat(reabierta.getProject().getId()).isEqualTo(nuevoProyecto.getId());
+        assertThat(reabierta.getAssignedTo().getId()).isEqualTo(nuevoAsignado.getId());
+    }
+
+    @Test
+    void reanudarRetieneFechasCanceladasObsoletasYMaterializaLasNuevas() {
+        ScheduleRequest inicial = base().recurrenceType(RecurrenceType.WEEKLY)
+                .weekdays(Set.of(DayOfWeek.MONDAY)).build();
+        ScheduleView vista = service.createSchedule(inicial, "admin");
+        ExecutionSchedule schedule = scheduleRepository.findById(vista.getId()).orElseThrow();
+        service.setActive(vista.getId(), false);
+        List<Long> lunesCancelados = occurrences.findByScheduleOrderByDueDateDesc(schedule).stream()
+                .filter(o -> o.getStatus() == OccurrenceStatus.CANCELLED)
+                .map(ExecutionOccurrence::getId)
+                .toList();
+
+        ScheduleRequest editado = ScheduleRequest.builder()
+                .projectId(proyectoId).assignedToId(asignadoId).title("Regresión martes")
+                .recurrenceType(RecurrenceType.WEEKLY).weekdays(Set.of(DayOfWeek.TUESDAY))
+                .startDate(LocalDate.now()).build();
+        service.updateSchedule(vista.getId(), editado);
+        service.setActive(vista.getId(), true);
+
+        assertThat(occurrences.findAllById(lunesCancelados))
+                .allMatch(o -> o.getStatus() == OccurrenceStatus.CANCELLED);
+        assertThat(occurrences.findByScheduleAndDueDateGreaterThanEqualAndStatus(
+                schedule, LocalDate.now(), OccurrenceStatus.SCHEDULED))
+                .isNotEmpty()
+                .allMatch(o -> o.getDueDate().getDayOfWeek() == DayOfWeek.TUESDAY);
+    }
 }

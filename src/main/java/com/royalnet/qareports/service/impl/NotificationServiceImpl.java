@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -22,6 +24,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final Clock businessClock;
 
     @Override
     public void notifyDueToday(ExecutionOccurrence occurrence) {
@@ -46,7 +49,7 @@ public class NotificationServiceImpl implements NotificationService {
     private void crear(User destinatario, NotificationType tipo, String titulo, String mensaje, ExecutionOccurrence occurrence) {
         notificationRepository.save(Notification.builder()
                 .recipient(destinatario).type(tipo).title(titulo).message(mensaje)
-                .occurrence(occurrence).read(false).build());
+                .occurrence(occurrence).read(false).createdAt(LocalDateTime.now(businessClock)).build());
     }
 
     @Override
@@ -84,6 +87,7 @@ public class NotificationServiceImpl implements NotificationService {
         return NotificationView.builder()
                 .id(n.getId()).type(n.getType()).title(n.getTitle()).message(n.getMessage())
                 .occurrenceId(n.getOccurrence() != null ? n.getOccurrence().getId() : null)
+                .dueDate(n.getOccurrence() != null ? n.getOccurrence().getDueDate() : null)
                 .read(n.isRead()).createdAt(n.getCreatedAt())
                 .build();
     }
