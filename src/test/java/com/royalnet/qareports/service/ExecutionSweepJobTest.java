@@ -18,9 +18,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -75,5 +83,93 @@ class ExecutionSweepJobTest {
         job.run();
 
         assertThat(notificationRepository.findByRecipientOrderByCreatedAtDesc(asignado)).hasSize(1);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void dosBarridosConcurrentesNoDuplicanRecordatoriosDeHoy() throws Exception {
+        User asignado = usuario("sweep-concurrent");
+        Project p = projectRepository.save(Project.builder()
+                .name("P concurrente").repoUrl("https://git/sweep-concurrent").build());
+        List<ExecutionSchedule> schedules = new ArrayList<>();
+        List<ExecutionOccurrence> occurrences = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            ExecutionSchedule schedule = scheduleRepository.save(ExecutionSchedule.builder()
+                    .project(p).assignedTo(asignado).title("Regresión " + i).active(false)
+                    .recurrenceType(RecurrenceType.ONCE).startDate(LocalDate.now()).build());
+            schedules.add(schedule);
+            occurrences.add(occurrenceRepository.save(ExecutionOccurrence.builder()
+                    .schedule(schedule).dueDate(LocalDate.now()).project(p).assignedTo(asignado)
+                    .status(OccurrenceStatus.SCHEDULED).build()));
+        }
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch inicio = new CountDownLatch(1);
+        try {
+            Future<?> primero = executor.submit(() -> ejecutarAlLiberar(inicio));
+            Future<?> segundo = executor.submit(() -> ejecutarAlLiberar(inicio));
+            inicio.countDown();
+            primero.get(30, TimeUnit.SECONDS);
+            segundo.get(30, TimeUnit.SECONDS);
+
+            assertThat(notificationRepository.findByRecipientOrderByCreatedAtDesc(asignado))
+                    .hasSize(occurrences.size());
+        } finally {
+            executor.shutdownNow();
+            notificationRepository.deleteAll(notificationRepository.findByRecipientOrderByCreatedAtDesc(asignado));
+            occurrenceRepository.deleteAll(occurrences);
+            scheduleRepository.deleteAll(schedules);
+            projectRepository.delete(p);
+            userRepository.delete(asignado);
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void dosBarridosConcurrentesNoDuplicanNotificacionesDeAtraso() throws Exception {
+        User asignado = usuario("sweep-overdue-concurrent");
+        Project p = projectRepository.save(Project.builder()
+                .name("P atraso concurrente").repoUrl("https://git/sweep-overdue-concurrent").build());
+        List<ExecutionSchedule> schedules = new ArrayList<>();
+        List<ExecutionOccurrence> occurrences = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            ExecutionSchedule schedule = scheduleRepository.save(ExecutionSchedule.builder()
+                    .project(p).assignedTo(asignado).title("Regresión atrasada " + i).active(false)
+                    .recurrenceType(RecurrenceType.ONCE).startDate(LocalDate.now().minusDays(1)).build());
+            schedules.add(schedule);
+            occurrences.add(occurrenceRepository.save(ExecutionOccurrence.builder()
+                    .schedule(schedule).dueDate(LocalDate.now().minusDays(1)).project(p).assignedTo(asignado)
+                    .status(OccurrenceStatus.SCHEDULED).build()));
+        }
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch inicio = new CountDownLatch(1);
+        try {
+            Future<?> primero = executor.submit(() -> ejecutarAlLiberar(inicio));
+            Future<?> segundo = executor.submit(() -> ejecutarAlLiberar(inicio));
+            inicio.countDown();
+            primero.get(30, TimeUnit.SECONDS);
+            segundo.get(30, TimeUnit.SECONDS);
+
+            assertThat(notificationRepository.findByRecipientOrderByCreatedAtDesc(asignado))
+                    .hasSize(occurrences.size());
+        } finally {
+            executor.shutdownNow();
+            notificationRepository.deleteAll(notificationRepository.findByRecipientOrderByCreatedAtDesc(asignado));
+            occurrenceRepository.deleteAll(occurrences);
+            scheduleRepository.deleteAll(schedules);
+            projectRepository.delete(p);
+            userRepository.delete(asignado);
+        }
+    }
+
+    private void ejecutarAlLiberar(CountDownLatch inicio) {
+        try {
+            inicio.await();
+            job.run();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 }

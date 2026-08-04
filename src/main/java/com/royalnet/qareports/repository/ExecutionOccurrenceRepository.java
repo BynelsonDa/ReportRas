@@ -5,7 +5,9 @@ import com.royalnet.qareports.entity.ExecutionSchedule;
 import com.royalnet.qareports.entity.Project;
 import com.royalnet.qareports.entity.User;
 import com.royalnet.qareports.enums.OccurrenceStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -19,8 +21,10 @@ public interface ExecutionOccurrenceRepository extends JpaRepository<ExecutionOc
 
     List<ExecutionOccurrence> findByScheduleOrderByDueDateDesc(ExecutionSchedule schedule);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<ExecutionOccurrence> findByDueDateBeforeAndStatus(LocalDate date, OccurrenceStatus status);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<ExecutionOccurrence> findByDueDateAndStatus(LocalDate date, OccurrenceStatus status);
 
     List<ExecutionOccurrence> findByAssignedToAndProjectAndStatusInOrderByDueDateAsc(
