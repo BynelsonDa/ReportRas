@@ -68,8 +68,8 @@ class TestRunRepositoryTest {
         medical = projects.save(Project.builder()
                 .name("Medical-paginado").repoUrl("https://git/medical-paginado.git").active(true).build());
 
-        // receivedAt lo pone @CreationTimestamp, así que se fija a mano para poder
-        // afirmar el orden: sin esto las tres filas comparten el mismo instante.
+        // IngestService fija receivedAt con el reloj de negocio; aquí se fija a
+        // mano para controlar el orden temporal de las corridas en esta prueba.
         guardar(erp, "run-vieja", LocalDateTime.of(2026, 7, 20, 8, 0));
         guardar(erp, "run-nueva", LocalDateTime.of(2026, 7, 28, 8, 0));
         guardar(medical, "run-medical", LocalDateTime.of(2026, 7, 24, 8, 0));

@@ -2,7 +2,6 @@ package com.royalnet.qareports.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
@@ -33,7 +32,6 @@ public class TestRun {
     private LocalDateTime finishedAt;
 
     /** Reloj del servidor: los escritorios pueden ir desfasados. */
-    @CreationTimestamp
     private LocalDateTime receivedAt;
 
     @Column(length = 20)

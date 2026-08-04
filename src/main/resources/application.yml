@@ -31,6 +31,7 @@ spring:
 # están definidas la aplicación no arranca, para que un despliegue expuesto a
 # internet nunca quede con los valores que están publicados en el historial de git.
 app:
+  timezone: ${APP_TIMEZONE:America/Bogota}
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: 86400000   # 24 horas

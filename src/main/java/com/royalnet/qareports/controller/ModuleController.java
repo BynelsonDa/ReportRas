@@ -32,6 +32,12 @@ public class ModuleController {
         ));
     }
 
+    // GET /api/modules/by-project/{projectId} — opciones livianas para selects (las usa el módulo Ejecución)
+    @GetMapping("/by-project/{projectId}")
+    public ResponseEntity<ApiResponse<List<ModuleOptionResponse>>> getModuleOptions(@PathVariable Long projectId) {
+        return ResponseEntity.ok(ApiResponse.ok(moduleService.getModuleOptionsByProject(projectId)));
+    }
+
     // GET /api/modules/{id}
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ModuleResponse>> getModule(@PathVariable Long id) {

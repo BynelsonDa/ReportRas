@@ -12,6 +12,7 @@ spring:
         dialect: org.hibernate.dialect.H2Dialect
 
 app:
+  timezone: America/Bogota
   jwt:
     secret: test-secret-key-qa-reports-royalnet-muy-larga-para-hmac-sha
     expiration-ms: 86400000
