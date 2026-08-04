@@ -48,6 +48,11 @@ programaciones o eliminar módulos, pasan a `INFRA`. Los permisos operativos de
 `QA_ANALYST`, como ejecutar y sincronizar pruebas, pasan a `QA`. `INFRA` conserva
 la capacidad operativa que necesita por su jerarquía sobre `QA`.
 
+Después de desplegar la migración, ambos clientes exigirán un nuevo inicio de
+sesión si encuentran un rol eliminado guardado localmente. Así obtienen el rol
+nuevo y no toman decisiones de interfaz usando `QA_LEAD`, `QA_ANALYST` o
+`VIEWER` almacenados antes del cambio.
+
 La autorización no dependerá de ocultar controles en las interfaces:
 
 - crear, reemplazar, pausar o reactivar una programación requiere `INFRA`;
@@ -139,6 +144,10 @@ Las reglas de creación son:
 6. El barrido diario conserva `EXECUTION_DUE_TODAY` y `EXECUTION_OVERDUE`.
 7. Los atrasos también se notifican al usuario `INFRA` que creó la programación,
    salvo que sea el mismo destinatario.
+
+Una petición de actualización que no cambia ningún campo funcional no crea una
+notificación. El servicio compara el estado anterior y el nuevo para evitar
+avisos producidos sólo por guardar el mismo formulario nuevamente.
 
 La creación o modificación de una programación y sus notificaciones se realiza
 en la misma transacción. Los campos de deduplicación de las ocurrencias evitan
@@ -302,4 +311,3 @@ siendo la fuente de verdad y la interfaz explica cuándo no pudo actualizarse.
 7. RunQA se reinicia y no repite avisos nativos ya mostrados.
 8. RunQA abre directamente al login o a la sesión guardada, sin pasarela de
    Node/npm.
-
