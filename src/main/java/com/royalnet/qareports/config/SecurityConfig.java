@@ -69,6 +69,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/modules/*/files/**").hasRole("QA_LEAD")
                 // Estadísticas: todos los autenticados
                 .requestMatchers("/api/stats/**").authenticated()
+                // Ejecuciones programadas: todos ven el calendario, solo QA_LEAD programa.
+                .requestMatchers(HttpMethod.GET, "/api/executions/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/executions").hasRole("QA_LEAD")
+                .requestMatchers(HttpMethod.PUT, "/api/executions/**").hasRole("QA_LEAD")
+                .requestMatchers(HttpMethod.PATCH, "/api/executions/**").hasRole("QA_LEAD")
+                // Notificaciones: cada quien administra las suyas.
+                .requestMatchers("/api/notifications/**").authenticated()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex.authenticationEntryPoint(sinAutenticar()))
