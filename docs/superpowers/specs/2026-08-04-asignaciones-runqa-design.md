@@ -73,7 +73,8 @@ los endpoints por fuera de RunQA.
 mantienen los estados existentes de ocurrencia:
 
 - `SCHEDULED`: programada y pendiente;
-- `FULFILLED`: completada por una corrida ingerida;
+- `ON_TIME`: completada en la fecha asignada o antes;
+- `LATE`: completada después de la fecha asignada;
 - `OVERDUE`: vencida sin una corrida que la cumpla;
 - `CANCELLED`: cancelada por Infraestructura.
 
@@ -130,7 +131,9 @@ Además de la referencia opcional a una ocurrencia, `Notification` tendrá una
 referencia a la programación y una fecha de destino. La fecha permite navegar al
 calendario aun cuando la notificación represente un cambio de programación. Para
 una asignación nueva o modificada se usa el primer día futuro afectado; para una
-cancelación se conserva el primer día cancelado afectado.
+cancelación se conserva el primer día cancelado afectado. Si el trabajo cambia de
+QA, el aviso del destinatario anterior conserva su primera fecha pendiente previa
+al cambio y el aviso del nuevo destinatario apunta a la primera fecha nueva.
 
 Las reglas de creación son:
 
