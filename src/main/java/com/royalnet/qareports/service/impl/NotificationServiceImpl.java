@@ -2,6 +2,7 @@ package com.royalnet.qareports.service.impl;
 
 import com.royalnet.qareports.dto.Dtos.NotificationView;
 import com.royalnet.qareports.entity.ExecutionOccurrence;
+import com.royalnet.qareports.entity.ExecutionSchedule;
 import com.royalnet.qareports.entity.Notification;
 import com.royalnet.qareports.entity.User;
 import com.royalnet.qareports.enums.NotificationType;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -27,29 +29,79 @@ public class NotificationServiceImpl implements NotificationService {
     private final Clock businessClock;
 
     @Override
+    public void notifyAssigned(ExecutionSchedule schedule, LocalDate targetDate) {
+        crear(schedule.getAssignedTo(), NotificationType.EXECUTION_ASSIGNED,
+                "Nueva ejecución asignada",
+                "Te asignaron \"" + schedule.getTitle() + "\" para el " + targetDate + ".",
+                schedule, null, targetDate);
+    }
+
+    @Override
+    public void notifyUpdated(ExecutionSchedule schedule, LocalDate targetDate) {
+        crear(schedule.getAssignedTo(), NotificationType.EXECUTION_UPDATED,
+                "Asignación actualizada",
+                "Se actualizó \"" + schedule.getTitle() + "\". Próxima fecha: " + targetDate + ".",
+                schedule, null, targetDate);
+    }
+
+    @Override
+    public void notifyRemoved(ExecutionSchedule schedule, User previousAssignee, LocalDate targetDate) {
+        crear(previousAssignee, NotificationType.EXECUTION_REMOVED,
+                "Asignación retirada",
+                "Ya no tenés asignada \"" + schedule.getTitle() + "\".",
+                schedule, null, targetDate);
+    }
+
+    @Override
+    public void notifyCancelled(ExecutionSchedule schedule, LocalDate targetDate) {
+        crear(schedule.getAssignedTo(), NotificationType.EXECUTION_CANCELLED,
+                "Asignación cancelada",
+                "Se canceló \"" + schedule.getTitle() + "\".",
+                schedule, null, targetDate);
+    }
+
+    @Override
+    public void notifyReactivated(ExecutionSchedule schedule, LocalDate targetDate) {
+        crear(schedule.getAssignedTo(), NotificationType.EXECUTION_REACTIVATED,
+                "Asignación reactivada",
+                "Se reactivó \"" + schedule.getTitle() + "\". Próxima fecha: " + targetDate + ".",
+                schedule, null, targetDate);
+    }
+
+    @Override
     public void notifyDueToday(ExecutionOccurrence occurrence) {
         crear(occurrence.getAssignedTo(), NotificationType.EXECUTION_DUE_TODAY,
                 "Ejecución programada para hoy",
                 "Te toca ejecutar \"" + occurrence.getSchedule().getTitle() + "\" en " + occurrence.getProject().getName() + ".",
-                occurrence);
+                occurrence.getSchedule(), occurrence, occurrence.getDueDate());
     }
 
     @Override
     public void notifyOverdue(ExecutionOccurrence occurrence) {
         String mensaje = "\"" + occurrence.getSchedule().getTitle() + "\" en " + occurrence.getProject().getName()
                 + " venció el " + occurrence.getDueDate() + " y todavía no se ejecutó.";
-        crear(occurrence.getAssignedTo(), NotificationType.EXECUTION_OVERDUE, "Ejecución atrasada", mensaje, occurrence);
+        crear(occurrence.getAssignedTo(), NotificationType.EXECUTION_OVERDUE, "Ejecución atrasada", mensaje,
+                occurrence.getSchedule(), occurrence, occurrence.getDueDate());
 
         User creador = occurrence.getSchedule().getCreatedBy();
         if (creador != null && !creador.getId().equals(occurrence.getAssignedTo().getId())) {
-            crear(creador, NotificationType.EXECUTION_OVERDUE, "Ejecución atrasada", mensaje, occurrence);
+            crear(creador, NotificationType.EXECUTION_OVERDUE, "Ejecución atrasada", mensaje,
+                    occurrence.getSchedule(), occurrence, occurrence.getDueDate());
         }
     }
 
-    private void crear(User destinatario, NotificationType tipo, String titulo, String mensaje, ExecutionOccurrence occurrence) {
+    private void crear(
+            User destinatario,
+            NotificationType tipo,
+            String titulo,
+            String mensaje,
+            ExecutionSchedule schedule,
+            ExecutionOccurrence occurrence,
+            LocalDate targetDate) {
         notificationRepository.save(Notification.builder()
                 .recipient(destinatario).type(tipo).title(titulo).message(mensaje)
-                .occurrence(occurrence).read(false).createdAt(LocalDateTime.now(businessClock)).build());
+                .schedule(schedule).occurrence(occurrence).targetDate(targetDate)
+                .read(false).createdAt(LocalDateTime.now(businessClock)).build());
     }
 
     @Override
@@ -86,7 +138,9 @@ public class NotificationServiceImpl implements NotificationService {
     private NotificationView toView(Notification n) {
         return NotificationView.builder()
                 .id(n.getId()).type(n.getType()).title(n.getTitle()).message(n.getMessage())
+                .scheduleId(n.getSchedule() != null ? n.getSchedule().getId() : null)
                 .occurrenceId(n.getOccurrence() != null ? n.getOccurrence().getId() : null)
+                .targetDate(n.getTargetDate())
                 .dueDate(n.getOccurrence() != null ? n.getOccurrence().getDueDate() : null)
                 .read(n.isRead()).createdAt(n.getCreatedAt())
                 .build();

@@ -212,7 +212,9 @@ public class Dtos {
         private NotificationType type;
         private String title;
         private String message;
+        private Long scheduleId;
         private Long occurrenceId;
+        private LocalDate targetDate;
         private LocalDate dueDate;
         private boolean read;
         private LocalDateTime createdAt;

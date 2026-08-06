@@ -4,6 +4,7 @@ import com.royalnet.qareports.TestSupport;
 import com.royalnet.qareports.dto.Dtos.NotificationView;
 import com.royalnet.qareports.entity.*;
 import com.royalnet.qareports.enums.OccurrenceStatus;
+import com.royalnet.qareports.enums.NotificationType;
 import com.royalnet.qareports.enums.RecurrenceType;
 import com.royalnet.qareports.enums.UserRole;
 import com.royalnet.qareports.exception.ResourceNotFoundException;
@@ -62,12 +63,30 @@ class NotificationServiceTest {
         assertThat(dePepito).hasSize(1);
         assertThat(dePepito.get(0).isRead()).isFalse();
         assertThat(dePepito.get(0).getDueDate()).isEqualTo(occ.getDueDate());
+        assertThat(dePepito.get(0).getScheduleId()).isEqualTo(occ.getSchedule().getId());
+        assertThat(dePepito.get(0).getTargetDate()).isEqualTo(occ.getDueDate());
 
         assertThatThrownBy(() -> notificationService.markRead(dePepito.get(0).getId(), "otro-n1"))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         notificationService.markRead(dePepito.get(0).getId(), "pepito-n1");
         assertThat(notificationService.listMine("pepito-n1", true)).isEmpty();
+    }
+
+    @Test
+    void notifyAssignedIncluyeElDestinoDelCalendario() {
+        User infra = crearUsuario("infra-assigned", UserRole.INFRA);
+        User qa = crearUsuario("qa-assigned", UserRole.QA);
+        ExecutionSchedule schedule = crearOcurrencia(qa, infra).getSchedule();
+        LocalDate targetDate = LocalDate.now().plusDays(3);
+
+        notificationService.notifyAssigned(schedule, targetDate);
+
+        NotificationView view = notificationService.listMine(qa.getUsername(), false).get(0);
+        assertThat(view.getType()).isEqualTo(NotificationType.EXECUTION_ASSIGNED);
+        assertThat(view.getScheduleId()).isEqualTo(schedule.getId());
+        assertThat(view.getTargetDate()).isEqualTo(targetDate);
+        assertThat(view.isRead()).isFalse();
     }
 
     @Test

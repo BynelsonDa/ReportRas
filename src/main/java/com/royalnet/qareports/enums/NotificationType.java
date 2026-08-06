@@ -1,2 +1,10 @@
 package com.royalnet.qareports.enums;
-public enum NotificationType { EXECUTION_DUE_TODAY, EXECUTION_OVERDUE }
+public enum NotificationType {
+    EXECUTION_ASSIGNED,
+    EXECUTION_UPDATED,
+    EXECUTION_REMOVED,
+    EXECUTION_CANCELLED,
+    EXECUTION_REACTIVATED,
+    EXECUTION_DUE_TODAY,
+    EXECUTION_OVERDUE
+}

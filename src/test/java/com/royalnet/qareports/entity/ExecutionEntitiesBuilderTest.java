@@ -32,8 +32,13 @@ class ExecutionEntitiesBuilderTest {
 
     @Test
     void unaNotificacionNuevaNaceNoLeida() {
-        Notification n = Notification.builder().title("x").message("y").build();
+        ExecutionSchedule schedule = ExecutionSchedule.builder().title("Regresión").build();
+        LocalDate targetDate = LocalDate.now().plusDays(1);
+        Notification n = Notification.builder().title("x").message("y")
+                .schedule(schedule).targetDate(targetDate).build();
 
         assertThat(n.isRead()).isFalse();
+        assertThat(n.getSchedule()).isSameAs(schedule);
+        assertThat(n.getTargetDate()).isEqualTo(targetDate);
     }
 }
