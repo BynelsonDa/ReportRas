@@ -8,12 +8,14 @@ import com.royalnet.qareports.exception.BadRequestException;
 import com.royalnet.qareports.exception.ResourceNotFoundException;
 import com.royalnet.qareports.repository.*;
 import com.royalnet.qareports.service.ExecutionScheduleService;
+import com.royalnet.qareports.service.NotificationService;
 import com.royalnet.qareports.service.OccurrenceMaterializer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -31,6 +33,7 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
     private final QaModuleRepository moduleRepository;
     private final UserRepository userRepository;
     private final OccurrenceMaterializer materializer;
+    private final NotificationService notificationService;
     private final Clock businessClock;
 
     @Override
@@ -57,12 +60,16 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
 
         schedule = scheduleRepository.save(schedule);
         materializer.extendWindow(schedule);
+        notificationService.notifyAssigned(schedule, targetDate(schedule));
         return toView(schedule);
     }
 
     @Override
     public ScheduleView updateSchedule(Long id, ScheduleRequest request) {
         ExecutionSchedule schedule = findOrThrow(id);
+        ScheduleSnapshot previous = snapshot(schedule);
+        User previousAssignee = schedule.getAssignedTo();
+        LocalDate previousTargetDate = targetDate(schedule);
         Project project = projectRepository.findById(request.getProjectId())
                 .orElseThrow(() -> new ResourceNotFoundException("Proyecto no encontrado"));
         QaModule module = resolveModule(request.getModuleId(), project);
@@ -85,23 +92,38 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
         if (schedule.isActive()) {
             materializer.regenerateFuture(schedule);
         }
+        ScheduleSnapshot updated = snapshot(schedule);
+        if (!previous.equals(updated)) {
+            LocalDate updatedTargetDate = targetDate(schedule);
+            if (!previous.assignedToId().equals(updated.assignedToId())) {
+                notificationService.notifyRemoved(schedule, previousAssignee, previousTargetDate);
+                notificationService.notifyAssigned(schedule, updatedTargetDate);
+            } else {
+                notificationService.notifyUpdated(schedule, updatedTargetDate);
+            }
+        }
         return toView(schedule);
     }
 
     @Override
     public ScheduleView setActive(Long id, boolean active) {
         ExecutionSchedule schedule = findOrThrow(id);
+        if (schedule.isActive() == active) {
+            return toView(schedule);
+        }
         schedule.setActive(active);
         schedule = scheduleRepository.save(schedule);
 
         if (active) {
             materializer.reactivateFuture(schedule);
+            notificationService.notifyReactivated(schedule, targetDate(schedule));
         } else {
             List<ExecutionOccurrence> futureOccurrences = occurrenceRepository
                     .findByScheduleAndDueDateGreaterThanEqualAndStatus(
                             schedule, LocalDate.now(businessClock), OccurrenceStatus.SCHEDULED);
             futureOccurrences.forEach(occurrence -> occurrence.setStatus(OccurrenceStatus.CANCELLED));
             occurrenceRepository.saveAll(futureOccurrences);
+            notificationService.notifyCancelled(schedule, targetDate(schedule));
         }
         return toView(schedule);
     }
@@ -226,6 +248,45 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
 
     private Set<java.time.DayOfWeek> mutableWeekdays(Set<java.time.DayOfWeek> weekdays) {
         return weekdays != null ? new HashSet<>(weekdays) : new HashSet<>();
+    }
+
+    private LocalDate targetDate(ExecutionSchedule schedule) {
+        LocalDate today = LocalDate.now(businessClock);
+        return occurrenceRepository
+                .findFirstByScheduleAndDueDateGreaterThanEqualOrderByDueDateAsc(schedule, today)
+                .map(ExecutionOccurrence::getDueDate)
+                .orElse(schedule.getStartDate());
+    }
+
+    private ScheduleSnapshot snapshot(ExecutionSchedule schedule) {
+        return new ScheduleSnapshot(
+                schedule.getProject().getId(),
+                schedule.getModule() != null ? schedule.getModule().getId() : null,
+                schedule.getAssignedTo().getId(),
+                schedule.getTitle(),
+                schedule.getNotes(),
+                schedule.getRecurrenceType(),
+                Set.copyOf(schedule.getWeekdays()),
+                schedule.getDayOfMonth(),
+                schedule.getIntervalDays(),
+                schedule.getStartDate(),
+                schedule.getEndDate(),
+                schedule.isActive());
+    }
+
+    private record ScheduleSnapshot(
+            Long projectId,
+            Long moduleId,
+            Long assignedToId,
+            String title,
+            String notes,
+            com.royalnet.qareports.enums.RecurrenceType recurrenceType,
+            Set<DayOfWeek> weekdays,
+            Integer dayOfMonth,
+            Integer intervalDays,
+            LocalDate startDate,
+            LocalDate endDate,
+            boolean active) {
     }
 
     private ScheduleView toView(ExecutionSchedule schedule) {

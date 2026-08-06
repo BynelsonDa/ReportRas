@@ -26,6 +26,9 @@ public interface ExecutionOccurrenceRepository extends JpaRepository<ExecutionOc
     List<ExecutionOccurrence> findByScheduleAndDueDateGreaterThanEqualAndStatus(
             ExecutionSchedule schedule, LocalDate fromDate, OccurrenceStatus status);
 
+    Optional<ExecutionOccurrence> findFirstByScheduleAndDueDateGreaterThanEqualOrderByDueDateAsc(
+            ExecutionSchedule schedule, LocalDate date);
+
     List<ExecutionOccurrence> findByScheduleOrderByDueDateDesc(ExecutionSchedule schedule);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

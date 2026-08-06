@@ -6,14 +6,17 @@ import com.royalnet.qareports.dto.Dtos.OccurrenceView;
 import com.royalnet.qareports.dto.Dtos.ScheduleView;
 import com.royalnet.qareports.entity.ExecutionOccurrence;
 import com.royalnet.qareports.entity.ExecutionSchedule;
+import com.royalnet.qareports.entity.Notification;
 import com.royalnet.qareports.entity.Project;
 import com.royalnet.qareports.entity.User;
 import com.royalnet.qareports.enums.OccurrenceStatus;
+import com.royalnet.qareports.enums.NotificationType;
 import com.royalnet.qareports.enums.RecurrenceType;
 import com.royalnet.qareports.enums.UserRole;
 import com.royalnet.qareports.exception.BadRequestException;
 import com.royalnet.qareports.repository.ExecutionOccurrenceRepository;
 import com.royalnet.qareports.repository.ExecutionScheduleRepository;
+import com.royalnet.qareports.repository.NotificationRepository;
 import com.royalnet.qareports.repository.ProjectRepository;
 import com.royalnet.qareports.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,7 @@ class ExecutionScheduleServiceTest {
     @Autowired private ExecutionOccurrenceRepository occurrences;
     @Autowired private ProjectRepository projects;
     @Autowired private UserRepository users;
+    @Autowired private NotificationRepository notifications;
 
     private Long proyectoId;
     private Long asignadoId;
@@ -194,6 +198,90 @@ class ExecutionScheduleServiceTest {
                 fecha, fecha, infra.getUsername(), true);
         assertThat(globales).extracting(OccurrenceView::getAssignedToId)
                 .containsExactlyInAnyOrder(qaUno.getId(), qaDos.getId());
+    }
+
+    @Test
+    void crearScheduleNotificaLaAsignacionConLaPrimeraFechaFutura() {
+        LocalDate inicio = LocalDate.now().plusDays(2);
+        ScheduleRequest request = base().recurrenceType(RecurrenceType.ONCE).startDate(inicio).build();
+        User qa = users.findById(asignadoId).orElseThrow();
+
+        ScheduleView view = service.createSchedule(request, "admin");
+
+        List<Notification> recibidas = notifications.findByRecipientOrderByCreatedAtDesc(qa);
+        assertThat(recibidas).extracting(Notification::getType)
+                .containsExactly(NotificationType.EXECUTION_ASSIGNED);
+        assertThat(recibidas.get(0).getSchedule().getId()).isEqualTo(view.getId());
+        assertThat(recibidas.get(0).getTargetDate()).isEqualTo(inicio);
+    }
+
+    @Test
+    void actualizarNotificaSoloCuandoHayUnCambioReal() {
+        LocalDate inicio = LocalDate.now().plusDays(3);
+        ScheduleRequest original = base().recurrenceType(RecurrenceType.ONCE)
+                .startDate(inicio).notes("Original").build();
+        User qa = users.findById(asignadoId).orElseThrow();
+        ScheduleView view = service.createSchedule(original, "admin");
+
+        ScheduleRequest actualizado = ScheduleRequest.builder()
+                .projectId(proyectoId).assignedToId(asignadoId).title("Regresión actualizada")
+                .notes("Nueva observación").recurrenceType(RecurrenceType.ONCE).startDate(inicio).build();
+        service.updateSchedule(view.getId(), actualizado);
+        service.updateSchedule(view.getId(), actualizado);
+
+        assertThat(notifications.findByRecipientOrderByCreatedAtDesc(qa))
+                .extracting(Notification::getType)
+                .containsExactlyInAnyOrder(
+                        NotificationType.EXECUTION_ASSIGNED,
+                        NotificationType.EXECUTION_UPDATED);
+    }
+
+    @Test
+    void reasignarNotificaAlQaAnteriorYAlNuevoConSusFechasAfectadas() {
+        LocalDate fechaAnterior = LocalDate.now().plusDays(2);
+        ScheduleRequest original = base().recurrenceType(RecurrenceType.ONCE)
+                .startDate(fechaAnterior).build();
+        User qaAnterior = users.findById(asignadoId).orElseThrow();
+        ScheduleView view = service.createSchedule(original, "admin");
+        User qaNuevo = guardarUsuario("qa-nuevo-reasignado", UserRole.QA);
+        LocalDate fechaNueva = LocalDate.now().plusDays(5);
+        ScheduleRequest reasignado = ScheduleRequest.builder()
+                .projectId(proyectoId).assignedToId(qaNuevo.getId()).title(original.getTitle())
+                .recurrenceType(RecurrenceType.ONCE).startDate(fechaNueva).build();
+
+        service.updateSchedule(view.getId(), reasignado);
+
+        List<Notification> anteriores = notifications.findByRecipientOrderByCreatedAtDesc(qaAnterior);
+        Notification retirada = anteriores.stream()
+                .filter(n -> n.getType() == NotificationType.EXECUTION_REMOVED).findFirst().orElseThrow();
+        assertThat(retirada.getTargetDate()).isEqualTo(fechaAnterior);
+
+        List<Notification> nuevas = notifications.findByRecipientOrderByCreatedAtDesc(qaNuevo);
+        assertThat(nuevas).extracting(Notification::getType)
+                .containsExactly(NotificationType.EXECUTION_ASSIGNED);
+        assertThat(nuevas.get(0).getTargetDate()).isEqualTo(fechaNueva);
+    }
+
+    @Test
+    void cancelarYReactivarNotificanUnaSolaVezPorCambioDeEstado() {
+        LocalDate inicio = LocalDate.now().plusDays(2);
+        ScheduleRequest request = base().recurrenceType(RecurrenceType.ONCE).startDate(inicio).build();
+        User qa = users.findById(asignadoId).orElseThrow();
+        ScheduleView view = service.createSchedule(request, "admin");
+        notifications.deleteAll();
+
+        service.setActive(view.getId(), false);
+        service.setActive(view.getId(), false);
+        service.setActive(view.getId(), true);
+        service.setActive(view.getId(), true);
+
+        List<Notification> recibidas = notifications.findByRecipientOrderByCreatedAtDesc(qa);
+        assertThat(recibidas).extracting(Notification::getType)
+                .containsExactlyInAnyOrder(
+                        NotificationType.EXECUTION_CANCELLED,
+                        NotificationType.EXECUTION_REACTIVATED);
+        assertThat(recibidas).extracting(Notification::getTargetDate)
+                .containsOnly(inicio);
     }
 
     private User guardarUsuario(String prefijo, UserRole role) {
