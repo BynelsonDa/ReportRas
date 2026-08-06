@@ -20,6 +20,9 @@ public interface ExecutionOccurrenceRepository extends JpaRepository<ExecutionOc
 
     List<ExecutionOccurrence> findByDueDateBetweenOrderByDueDateAsc(LocalDate from, LocalDate to);
 
+    List<ExecutionOccurrence> findByDueDateBetweenAndAssignedToOrderByDueDateAsc(
+            LocalDate from, LocalDate to, User assignedTo);
+
     List<ExecutionOccurrence> findByScheduleAndDueDateGreaterThanEqualAndStatus(
             ExecutionSchedule schedule, LocalDate fromDate, OccurrenceStatus status);
 

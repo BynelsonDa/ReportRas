@@ -2,7 +2,15 @@ package com.royalnet.qareports.security;
 
 import com.royalnet.qareports.TestSupport;
 import com.royalnet.qareports.entity.User;
+import com.royalnet.qareports.entity.ExecutionOccurrence;
+import com.royalnet.qareports.entity.ExecutionSchedule;
+import com.royalnet.qareports.entity.Project;
+import com.royalnet.qareports.enums.OccurrenceStatus;
+import com.royalnet.qareports.enums.RecurrenceType;
 import com.royalnet.qareports.enums.UserRole;
+import com.royalnet.qareports.repository.ExecutionOccurrenceRepository;
+import com.royalnet.qareports.repository.ExecutionScheduleRepository;
+import com.royalnet.qareports.repository.ProjectRepository;
 import com.royalnet.qareports.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,10 +23,16 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -28,6 +42,9 @@ class ExecutionSecurityTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private UserRepository userRepository;
+    @Autowired private ProjectRepository projectRepository;
+    @Autowired private ExecutionScheduleRepository scheduleRepository;
+    @Autowired private ExecutionOccurrenceRepository occurrenceRepository;
 
     private Long anaFixtureId;
 
@@ -65,6 +82,27 @@ class ExecutionSecurityTest {
            .andExpect(status().isOk());
         mvc.perform(post("/api/executions").contentType(MediaType.APPLICATION_JSON).content("{}"))
            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "ana", roles = "QA")
+    void unQaNoVeEnHttpLasOcurrenciasDeOtroQa() throws Exception {
+        LocalDate fecha = LocalDate.of(2026, 8, 12);
+        User qaDos = userRepository.save(User.builder().username("qa-dos-http")
+                .email("qa-dos-http@royalnet.test").password("hash").fullName("QA Dos")
+                .role(UserRole.QA).active(true).build());
+        Project proyecto = projectRepository.save(Project.builder().name("Proyecto HTTP")
+                .repoUrl("https://git/http-scope").build());
+        ExecutionSchedule schedule = scheduleRepository.save(ExecutionSchedule.builder()
+                .project(proyecto).assignedTo(qaDos).title("No visible")
+                .recurrenceType(RecurrenceType.ONCE).startDate(fecha).build());
+        occurrenceRepository.save(ExecutionOccurrence.builder().schedule(schedule).dueDate(fecha)
+                .project(proyecto).assignedTo(qaDos).status(OccurrenceStatus.SCHEDULED).build());
+
+        mvc.perform(get("/api/executions/occurrences?from=2026-08-12&to=2026-08-12"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data[*].assignedToId", not(hasItem(qaDos.getId().intValue()))));
     }
 
     @Test

@@ -185,6 +185,7 @@ public class Dtos {
         private LocalDate dueDate;
         private Long scheduleId;
         private String title;
+        private String notes;
         private Long projectId;
         private String projectName;
         private Long moduleId;

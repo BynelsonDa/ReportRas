@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -23,15 +24,19 @@ public class ExecutionController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<ScheduleView>>> listar(
             @RequestParam(required = false) Long projectId,
-            @RequestParam(required = false) Long assignedToId) {
-        return ResponseEntity.ok(ApiResponse.ok(scheduleService.listSchedules(projectId, assignedToId)));
+            @RequestParam(required = false) Long assignedToId,
+            Authentication auth) {
+        return ResponseEntity.ok(ApiResponse.ok(scheduleService.listSchedules(
+                projectId, assignedToId, auth.getName(), canSeeAll(auth))));
     }
 
     @GetMapping("/occurrences")
     public ResponseEntity<ApiResponse<List<OccurrenceView>>> listarOcurrencias(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(ApiResponse.ok(scheduleService.listOccurrences(from, to)));
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication auth) {
+        return ResponseEntity.ok(ApiResponse.ok(scheduleService.listOccurrences(
+                from, to, auth.getName(), canSeeAll(auth))));
     }
 
     @GetMapping("/projects")
@@ -67,5 +72,10 @@ public class ExecutionController {
         return ResponseEntity.ok(ApiResponse.ok(
                 request.getActive() ? "Programación reanudada" : "Programación pausada",
                 scheduleService.setActive(id, request.getActive())));
+    }
+
+    private boolean canSeeAll(Authentication auth) {
+        return auth.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_INFRA"));
     }
 }

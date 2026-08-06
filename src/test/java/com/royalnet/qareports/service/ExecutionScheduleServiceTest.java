@@ -2,6 +2,7 @@ package com.royalnet.qareports.service;
 
 import com.royalnet.qareports.TestSupport;
 import com.royalnet.qareports.dto.Dtos.ScheduleRequest;
+import com.royalnet.qareports.dto.Dtos.OccurrenceView;
 import com.royalnet.qareports.dto.Dtos.ScheduleView;
 import com.royalnet.qareports.entity.ExecutionOccurrence;
 import com.royalnet.qareports.entity.ExecutionSchedule;
@@ -153,5 +154,59 @@ class ExecutionScheduleServiceTest {
                 schedule, LocalDate.now(), OccurrenceStatus.SCHEDULED))
                 .isNotEmpty()
                 .allMatch(o -> o.getDueDate().getDayOfWeek() == DayOfWeek.TUESDAY);
+    }
+
+    @Test
+    void qaSoloVeSusProgramacionesYOcurrenciasMientrasInfraVeTodo() {
+        LocalDate fecha = LocalDate.now().plusDays(2);
+        Project proyecto = projects.save(Project.builder().name("Aislamiento")
+                .repoUrl("https://git/aislamiento-" + System.nanoTime()).build());
+        User infra = guardarUsuario("infra-scope", UserRole.INFRA);
+        User qaUno = guardarUsuario("qa-uno-scope", UserRole.QA);
+        User qaDos = guardarUsuario("qa-dos-scope", UserRole.QA);
+
+        ExecutionSchedule scheduleUno = guardarSchedule(proyecto, qaUno, infra, fecha, "Solo QA uno");
+        ExecutionSchedule scheduleDos = guardarSchedule(proyecto, qaDos, infra, fecha, "Solo QA dos");
+        occurrences.saveAll(List.of(
+                ExecutionOccurrence.builder().schedule(scheduleUno).dueDate(fecha)
+                        .project(proyecto).assignedTo(qaUno).status(OccurrenceStatus.SCHEDULED).build(),
+                ExecutionOccurrence.builder().schedule(scheduleDos).dueDate(fecha)
+                        .project(proyecto).assignedTo(qaDos).status(OccurrenceStatus.SCHEDULED).build()));
+
+        List<ScheduleView> schedulesPropios = service.listSchedules(
+                null, qaDos.getId(), qaUno.getUsername(), false);
+        assertThat(schedulesPropios).extracting(ScheduleView::getAssignedToId)
+                .containsExactly(qaUno.getId());
+
+        List<ScheduleView> schedulesGlobales = service.listSchedules(
+                null, null, infra.getUsername(), true);
+        assertThat(schedulesGlobales).extracting(ScheduleView::getAssignedToId)
+                .containsExactlyInAnyOrder(qaUno.getId(), qaDos.getId());
+
+        List<OccurrenceView> propias = service.listOccurrences(
+                fecha, fecha, qaUno.getUsername(), false);
+        assertThat(propias).extracting(OccurrenceView::getAssignedToId)
+                .containsExactly(qaUno.getId());
+        assertThat(propias).extracting(OccurrenceView::getNotes)
+                .containsExactly("Solo QA uno");
+
+        List<OccurrenceView> globales = service.listOccurrences(
+                fecha, fecha, infra.getUsername(), true);
+        assertThat(globales).extracting(OccurrenceView::getAssignedToId)
+                .containsExactlyInAnyOrder(qaUno.getId(), qaDos.getId());
+    }
+
+    private User guardarUsuario(String prefijo, UserRole role) {
+        long unico = System.nanoTime();
+        return users.save(User.builder().username(prefijo + unico).email(prefijo + unico + "@royalnet.com")
+                .password("hash").fullName(prefijo).role(role).active(true).build());
+    }
+
+    private ExecutionSchedule guardarSchedule(
+            Project proyecto, User asignado, User creador, LocalDate fecha, String notas) {
+        return scheduleRepository.save(ExecutionSchedule.builder()
+                .project(proyecto).assignedTo(asignado).createdBy(creador)
+                .title("Regresión " + asignado.getUsername()).notes(notas)
+                .recurrenceType(RecurrenceType.ONCE).startDate(fecha).build());
     }
 }

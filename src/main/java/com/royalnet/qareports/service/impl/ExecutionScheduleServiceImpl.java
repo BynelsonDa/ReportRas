@@ -108,10 +108,16 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ScheduleView> listSchedules(Long projectId, Long assignedToId) {
-        return scheduleRepository.findAll().stream()
+    public List<ScheduleView> listSchedules(
+            Long projectId, Long assignedToId, String requester, boolean canSeeAll) {
+        List<ExecutionSchedule> visible = canSeeAll
+                ? scheduleRepository.findAll()
+                : scheduleRepository.findByAssignedTo(resolveRequester(requester));
+
+        return visible.stream()
                 .filter(schedule -> projectId == null || schedule.getProject().getId().equals(projectId))
-                .filter(schedule -> assignedToId == null || schedule.getAssignedTo().getId().equals(assignedToId))
+                .filter(schedule -> !canSeeAll || assignedToId == null
+                        || schedule.getAssignedTo().getId().equals(assignedToId))
                 .sorted(Comparator.comparing(ExecutionSchedule::getCreatedAt).reversed())
                 .map(this::toView)
                 .toList();
@@ -119,11 +125,17 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<OccurrenceView> listOccurrences(LocalDate from, LocalDate to) {
+    public List<OccurrenceView> listOccurrences(
+            LocalDate from, LocalDate to, String requester, boolean canSeeAll) {
         if (to.isBefore(from)) {
             throw new BadRequestException("La fecha final no puede ser anterior a la inicial");
         }
-        return occurrenceRepository.findByDueDateBetweenOrderByDueDateAsc(from, to).stream()
+        List<ExecutionOccurrence> visible = canSeeAll
+                ? occurrenceRepository.findByDueDateBetweenOrderByDueDateAsc(from, to)
+                : occurrenceRepository.findByDueDateBetweenAndAssignedToOrderByDueDateAsc(
+                        from, to, resolveRequester(requester));
+
+        return visible.stream()
                 .map(this::toOccurrenceView)
                 .toList();
     }
@@ -158,6 +170,11 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
     private ExecutionSchedule findOrThrow(Long id) {
         return scheduleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Programación no encontrada: " + id));
+    }
+
+    private User resolveRequester(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
     }
 
     private QaModule resolveModule(Long moduleId, Project project) {
@@ -240,6 +257,7 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
                 .dueDate(occurrence.getDueDate())
                 .scheduleId(occurrence.getSchedule().getId())
                 .title(occurrence.getSchedule().getTitle())
+                .notes(occurrence.getSchedule().getNotes())
                 .projectId(occurrence.getProject().getId())
                 .projectName(occurrence.getProject().getName())
                 .moduleId(occurrence.getModule() != null ? occurrence.getModule().getId() : null)
