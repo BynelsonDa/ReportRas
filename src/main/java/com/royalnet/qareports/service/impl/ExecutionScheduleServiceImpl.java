@@ -60,7 +60,7 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
 
         schedule = scheduleRepository.save(schedule);
         materializer.extendWindow(schedule);
-        notificationService.notifyAssigned(schedule, targetDate(schedule));
+        notificationService.notifyAssigned(schedule, scheduledTargetDate(schedule));
         return toView(schedule);
     }
 
@@ -69,7 +69,7 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
         ExecutionSchedule schedule = findOrThrow(id);
         ScheduleSnapshot previous = snapshot(schedule);
         User previousAssignee = schedule.getAssignedTo();
-        LocalDate previousTargetDate = targetDate(schedule);
+        LocalDate previousTargetDate = scheduledTargetDate(schedule);
         Project project = projectRepository.findById(request.getProjectId())
                 .orElseThrow(() -> new ResourceNotFoundException("Proyecto no encontrado"));
         QaModule module = resolveModule(request.getModuleId(), project);
@@ -94,7 +94,7 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
         }
         ScheduleSnapshot updated = snapshot(schedule);
         if (!previous.equals(updated)) {
-            LocalDate updatedTargetDate = targetDate(schedule);
+            LocalDate updatedTargetDate = scheduledTargetDate(schedule);
             if (!previous.assignedToId().equals(updated.assignedToId())) {
                 notificationService.notifyRemoved(schedule, previousAssignee, previousTargetDate);
                 notificationService.notifyAssigned(schedule, updatedTargetDate);
@@ -111,19 +111,20 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
         if (schedule.isActive() == active) {
             return toView(schedule);
         }
+        LocalDate previousTargetDate = scheduledTargetDate(schedule);
         schedule.setActive(active);
         schedule = scheduleRepository.save(schedule);
 
         if (active) {
             materializer.reactivateFuture(schedule);
-            notificationService.notifyReactivated(schedule, targetDate(schedule));
+            notificationService.notifyReactivated(schedule, scheduledTargetDate(schedule));
         } else {
             List<ExecutionOccurrence> futureOccurrences = occurrenceRepository
                     .findByScheduleAndDueDateGreaterThanEqualAndStatus(
                             schedule, LocalDate.now(businessClock), OccurrenceStatus.SCHEDULED);
             futureOccurrences.forEach(occurrence -> occurrence.setStatus(OccurrenceStatus.CANCELLED));
             occurrenceRepository.saveAll(futureOccurrences);
-            notificationService.notifyCancelled(schedule, targetDate(schedule));
+            notificationService.notifyCancelled(schedule, previousTargetDate);
         }
         return toView(schedule);
     }
@@ -217,6 +218,9 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
         if (!user.isActive()) {
             throw new BadRequestException("El usuario asignado está inactivo");
         }
+        if (user.getRole() != UserRole.QA) {
+            throw new BadRequestException("Solo se pueden asignar usuarios QA");
+        }
         return user;
     }
 
@@ -250,10 +254,11 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
         return weekdays != null ? new HashSet<>(weekdays) : new HashSet<>();
     }
 
-    private LocalDate targetDate(ExecutionSchedule schedule) {
+    private LocalDate scheduledTargetDate(ExecutionSchedule schedule) {
         LocalDate today = LocalDate.now(businessClock);
         return occurrenceRepository
-                .findFirstByScheduleAndDueDateGreaterThanEqualOrderByDueDateAsc(schedule, today)
+                .findFirstByScheduleAndDueDateGreaterThanEqualAndStatusOrderByDueDateAsc(
+                        schedule, today, OccurrenceStatus.SCHEDULED)
                 .map(ExecutionOccurrence::getDueDate)
                 .orElse(schedule.getStartDate());
     }

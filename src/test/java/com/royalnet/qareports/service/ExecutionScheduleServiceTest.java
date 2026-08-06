@@ -89,6 +89,31 @@ class ExecutionScheduleServiceTest {
     }
 
     @Test
+    void crearUnaProgramacionRechazaUnAsignadoInfraAunqueEsteActivo() {
+        User infra = guardarUsuario("infra-asignado-crear", UserRole.INFRA);
+        ScheduleRequest req = base().assignedToId(infra.getId())
+                .recurrenceType(RecurrenceType.ONCE).build();
+
+        assertThatThrownBy(() -> service.createSchedule(req, "admin"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Solo se pueden asignar usuarios QA");
+    }
+
+    @Test
+    void actualizarUnaProgramacionRechazaUnAsignadoInfraAunqueEsteActivo() {
+        ScheduleRequest original = base().recurrenceType(RecurrenceType.ONCE).build();
+        ScheduleView view = service.createSchedule(original, "admin");
+        User infra = guardarUsuario("infra-asignado-editar", UserRole.INFRA);
+        ScheduleRequest editado = ScheduleRequest.builder()
+                .projectId(proyectoId).assignedToId(infra.getId()).title(original.getTitle())
+                .recurrenceType(RecurrenceType.ONCE).startDate(original.getStartDate()).build();
+
+        assertThatThrownBy(() -> service.updateSchedule(view.getId(), editado))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Solo se pueden asignar usuarios QA");
+    }
+
+    @Test
     void pausarUnaProgramacionCancelaSusOcurrenciasFuturasSinBorrarlas() {
         ScheduleRequest req = base().recurrenceType(RecurrenceType.WEEKLY).weekdays(Set.of(DayOfWeek.MONDAY)).build();
         ScheduleView vista = service.createSchedule(req, "admin");
@@ -150,14 +175,25 @@ class ExecutionScheduleServiceTest {
                 .recurrenceType(RecurrenceType.WEEKLY).weekdays(Set.of(DayOfWeek.TUESDAY))
                 .startDate(LocalDate.now()).build();
         service.updateSchedule(vista.getId(), editado);
+        notifications.deleteAll();
         service.setActive(vista.getId(), true);
 
         assertThat(occurrences.findAllById(lunesCancelados))
                 .allMatch(o -> o.getStatus() == OccurrenceStatus.CANCELLED);
-        assertThat(occurrences.findByScheduleAndDueDateGreaterThanEqualAndStatus(
-                schedule, LocalDate.now(), OccurrenceStatus.SCHEDULED))
+        List<ExecutionOccurrence> martesProgramados = occurrences
+                .findByScheduleAndDueDateGreaterThanEqualAndStatus(
+                        schedule, LocalDate.now(), OccurrenceStatus.SCHEDULED);
+        assertThat(martesProgramados)
                 .isNotEmpty()
                 .allMatch(o -> o.getDueDate().getDayOfWeek() == DayOfWeek.TUESDAY);
+        Notification reactivada = notifications.findByRecipientOrderByCreatedAtDesc(
+                        users.findById(asignadoId).orElseThrow()).stream()
+                .filter(n -> n.getType() == NotificationType.EXECUTION_REACTIVATED)
+                .findFirst().orElseThrow();
+        assertThat(reactivada.getTargetDate())
+                .isEqualTo(martesProgramados.stream()
+                        .map(ExecutionOccurrence::getDueDate)
+                        .min(LocalDate::compareTo).orElseThrow());
     }
 
     @Test

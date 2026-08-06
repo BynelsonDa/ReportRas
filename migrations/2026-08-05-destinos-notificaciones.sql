@@ -1,5 +1,6 @@
--- Ejecutar durante el despliegue coordinado. Hibernate crea columnas faltantes,
--- pero este script también conserva destinos para notificaciones ya existentes.
+-- Ejecutar antes de desplegar el backend que emite los nuevos tipos de notificación.
+-- Hibernate crea columnas faltantes, pero no garantiza actualizar a tiempo el CHECK
+-- del enum; este script también conserva destinos para notificaciones ya existentes.
 BEGIN;
 
 ALTER TABLE notifications

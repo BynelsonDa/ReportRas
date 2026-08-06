@@ -383,7 +383,7 @@ git commit -m "feat: add assignment notification targets"
 **Interfaces:**
 - Consumes: named notification methods from Task 3.
 - Produces: one persistent lifecycle notification per meaningful schedule mutation.
-- Produces: `findFirstByScheduleAndDueDateGreaterThanEqualOrderByDueDateAsc(schedule, date)` for target selection.
+- Produces: `findFirstByScheduleAndDueDateGreaterThanEqualAndStatusOrderByDueDateAsc(schedule, date, SCHEDULED)` for target selection without reopening obsolete cancelled dates.
 
 - [ ] **Step 1: Write failing lifecycle tests**
 
@@ -411,8 +411,8 @@ Expected: FAIL because schedule mutations do not emit notifications.
 - [ ] **Step 3: Add deterministic target-date lookup**
 
 ```java
-Optional<ExecutionOccurrence> findFirstByScheduleAndDueDateGreaterThanEqualOrderByDueDateAsc(
-        ExecutionSchedule schedule, LocalDate date);
+Optional<ExecutionOccurrence> findFirstByScheduleAndDueDateGreaterThanEqualAndStatusOrderByDueDateAsc(
+        ExecutionSchedule schedule, LocalDate date, OccurrenceStatus status);
 ```
 
 Use `LocalDate.now(businessClock)` and fall back to `schedule.getStartDate()` only when the materialized set has no future row.
@@ -1229,9 +1229,9 @@ Expected: all Node tests pass and Electron Builder creates an unpacked Linux art
 
 - [ ] **Step 5: Execute the manual acceptance flow against the deployed backend**
 
-1. Apply `migrations/2026-08-05-dos-roles.sql` before deploying the backend enum change.
-2. Deploy backend and confirm `/api/health` returns 200.
-3. Apply/backfill `migrations/2026-08-05-destinos-notificaciones.sql` if Hibernate did not already create the columns.
+1. Before deploying the backend, apply `migrations/2026-08-05-dos-roles.sql`.
+2. Still before deploying the backend, apply `migrations/2026-08-05-destinos-notificaciones.sql`; the new enum values and destination columns must exist before lifecycle notifications can be written.
+3. Deploy backend, confirm `/api/health` returns 200, and verify the notification columns, enum constraint and backfill.
 4. Deploy the panel and log in as Infra.
 5. Assign one non-recurring date to the QA; confirm RunQA shows one internal notification and one native popup.
 6. Click the popup; confirm **Asignaciones** opens on the exact date.
