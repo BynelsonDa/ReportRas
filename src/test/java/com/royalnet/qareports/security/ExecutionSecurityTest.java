@@ -39,7 +39,7 @@ class ExecutionSecurityTest {
                     .email("ana.task12@royalnet.test")
                     .password("irrelevant-for-mock-user")
                     .fullName("Ana Analista")
-                    .role(UserRole.QA_ANALYST)
+                    .role(UserRole.QA)
                     .active(true)
                     .build()).getId();
         }
@@ -59,8 +59,8 @@ class ExecutionSecurityTest {
     }
 
     @Test
-    @WithMockUser(username = "ana", roles = {"QA_ANALYST", "VIEWER"})
-    void unAnalistaPuedeVerPeroNoProgramar() throws Exception {
+    @WithMockUser(username = "ana", roles = "QA")
+    void unQaPuedeVerPeroNoProgramar() throws Exception {
         mvc.perform(get("/api/executions/occurrences?from=2026-08-01&to=2026-08-31"))
            .andExpect(status().isOk());
         mvc.perform(post("/api/executions").contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -68,23 +68,14 @@ class ExecutionSecurityTest {
     }
 
     @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD", "QA_ANALYST", "VIEWER"})
-    void unLiderPuedeProgramar() throws Exception {
-        // Cuerpo inválido a propósito: lo que se verifica es que atraviesa la
-        // autorización (400 de validación, no 403).
-        mvc.perform(post("/api/executions").contentType(MediaType.APPLICATION_JSON).content("{}"))
-           .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    @WithMockUser(username = "infra", roles = {"INFRA", "QA_LEAD", "QA_ANALYST", "VIEWER"})
+    @WithMockUser(username = "infra", roles = {"INFRA", "QA"})
     void infraTambienPuedeProgramar() throws Exception {
         mvc.perform(post("/api/executions").contentType(MediaType.APPLICATION_JSON).content("{}"))
            .andExpect(status().isBadRequest());
     }
 
     @Test
-    @WithMockUser(username = "ana", roles = {"QA_ANALYST", "VIEWER"})
+    @WithMockUser(username = "ana", roles = "QA")
     void cadaQuienAdministraSusPropiasNotificaciones() throws Exception {
         mvc.perform(get("/api/notifications")).andExpect(status().isOk());
     }

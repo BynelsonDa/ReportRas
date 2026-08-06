@@ -48,7 +48,7 @@ class ExecutionScheduleServiceTest {
     private ScheduleRequest.ScheduleRequestBuilder base() {
         Project p = projects.save(Project.builder().name("Proyecto").repoUrl("https://git/svc-" + System.nanoTime()).build());
         User u = users.save(User.builder().username("qa-" + System.nanoTime()).email(System.nanoTime() + "@royalnet.com")
-                .password("hash").fullName("QA Asignado").role(UserRole.QA_ANALYST).active(true).build());
+                .password("hash").fullName("QA Asignado").role(UserRole.QA).active(true).build());
         proyectoId = p.getId();
         asignadoId = u.getId();
         return ScheduleRequest.builder().projectId(proyectoId).assignedToId(asignadoId)
@@ -113,7 +113,7 @@ class ExecutionScheduleServiceTest {
                 .repoUrl("https://git/svc-reactivar-" + System.nanoTime()).build());
         User nuevoAsignado = users.save(User.builder().username("qa-reactivar-" + System.nanoTime())
                 .email(System.nanoTime() + "@royalnet.com").password("hash").fullName("QA Nuevo")
-                .role(UserRole.QA_ANALYST).active(true).build());
+                .role(UserRole.QA).active(true).build());
         ScheduleRequest editado = ScheduleRequest.builder()
                 .projectId(nuevoProyecto.getId()).assignedToId(nuevoAsignado.getId())
                 .title("Regresión editada").recurrenceType(RecurrenceType.WEEKLY)

@@ -145,7 +145,7 @@ public class ExecutionScheduleServiceImpl implements ExecutionScheduleService {
     @Override
     @Transactional(readOnly = true)
     public List<AssignableUserView> listAssignableUsers() {
-        return userRepository.findByActiveTrueAndRoleIn(List.of(UserRole.QA_LEAD, UserRole.QA_ANALYST)).stream()
+        return userRepository.findByActiveTrueAndRoleIn(List.of(UserRole.QA)).stream()
                 .sorted(Comparator.comparing(User::getFullName))
                 .map(user -> AssignableUserView.builder()
                         .id(user.getId())

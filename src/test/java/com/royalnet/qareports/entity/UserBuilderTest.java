@@ -16,7 +16,7 @@ class UserBuilderTest {
                 .email("nuevo@royalnet.com")
                 .password("hash")
                 .fullName("Usuario Nuevo")
-                .role(UserRole.QA_ANALYST)
+                .role(UserRole.QA)
                 .build();
 
         assertThat(user.isActive()).isTrue();

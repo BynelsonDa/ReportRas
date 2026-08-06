@@ -30,7 +30,7 @@ class ModuleOptionsTest {
     @Autowired private QaModuleRepository moduleRepository;
 
     @Test
-    @WithMockUser(roles = {"VIEWER"})
+    @WithMockUser(roles = {"QA"})
     void devuelveSoloLosModulosDeEseProyecto() throws Exception {
         Project p1 = projectRepository.save(Project.builder().name("P1").repoUrl("https://git/opt1").build());
         Project p2 = projectRepository.save(Project.builder().name("P2").repoUrl("https://git/opt2").build());
@@ -44,7 +44,7 @@ class ModuleOptionsTest {
     }
 
     @Test
-    @WithMockUser(roles = {"VIEWER"})
+    @WithMockUser(roles = {"QA"})
     void unProyectoInexistenteDaNotFound() throws Exception {
         mvc.perform(get("/api/modules/by-project/999999"))
                 .andExpect(status().isNotFound());

@@ -49,7 +49,7 @@ class OccurrenceMaterializerTest {
     private ExecutionSchedule crearSchedule() {
         Project p = projects.save(Project.builder().name("Proyecto X").repoUrl("https://git/mat-" + System.nanoTime()).build());
         User asignado = users.save(User.builder().username("qa-" + System.nanoTime()).email(System.nanoTime() + "@royalnet.com")
-                .password("hash").fullName("QA Uno").role(UserRole.QA_ANALYST).build());
+                .password("hash").fullName("QA Uno").role(UserRole.QA).build());
 
         return schedules.save(ExecutionSchedule.builder()
                 .project(p).assignedTo(asignado).title("Regresión")

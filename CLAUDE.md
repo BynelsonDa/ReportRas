@@ -79,18 +79,16 @@ All HTTP responses are wrapped in `ApiResponse<T>` (fields: `success`, `message`
 JWT stateless auth. `JwtAuthFilter` validates the `Authorization: Bearer <token>`
 header on every request and rejects tokens of deactivated accounts. Roles are
 hierarchical — `QaUserDetailsService` expands a user's single `role` into all the
-authorities it implies (`UserRole.impliedRoles()`), so a rule written for
-`QA_LEAD` also admits `INFRA`:
+authorities it implies (`UserRole.impliedRoles()`), so `INFRA` also receives the
+operational `QA` authority:
 
-- `INFRA` — infrastructure admin. Everything `QA_LEAD` can do, plus user
-  management under `/api/users/**`.
-- `QA_LEAD` — full QA access including DELETE.
-- `QA_ANALYST` — can create/update modules, upload files, and ingest RunQA runs.
-- `VIEWER` — read-only.
+- `INFRA` — assigns executions and administers users, reports and destructive actions.
+- `QA` — runs and synchronizes tests, manages operational module data, and sees
+  only personal assignments where applicable.
 
 Note: `@WithMockUser(roles = {"INFRA"})` in tests does NOT go through
-`QaUserDetailsService`, so it does not expand. Tests must list every role
-explicitly.
+`QaUserDetailsService`, so it does not expand. Infra tests that exercise QA
+operations must list both roles explicitly.
 
 Unauthenticated requests return **401** (via the `authenticationEntryPoint` in
 `SecurityConfig`); authenticated-but-unauthorized ones return **403** (via the

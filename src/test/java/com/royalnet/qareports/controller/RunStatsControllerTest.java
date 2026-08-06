@@ -51,7 +51,7 @@ class RunStatsControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "QA_LEAD")
+    @WithMockUser(roles = "INFRA")
     void devuelveLosCuatroBloquesSinContarLasDescartadas() throws Exception {
         mvc.perform(get("/api/runs/stats"))
                 .andExpect(status().isOk())
@@ -63,13 +63,13 @@ class RunStatsControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "QA_ANALYST")
+    @WithMockUser(roles = "QA")
     void unAnalistaNoPuedeVerLasMetricas() throws Exception {
         mvc.perform(get("/api/runs/stats")).andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(roles = "QA_LEAD")
+    @WithMockUser(roles = "INFRA")
     void sinCorridasDevuelve200ConLaMismaEstructura() throws Exception {
         runRepository.deleteAll();
 

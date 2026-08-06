@@ -47,7 +47,7 @@ class ExecutionSweepJobTest {
 
     private User usuario(String username) {
         return userRepository.save(User.builder().username(username).email(username + "@royalnet.com")
-                .password("hash").fullName("QA").role(UserRole.QA_ANALYST).active(true).build());
+                .password("hash").fullName("QA").role(UserRole.QA).active(true).build());
     }
 
     @Test

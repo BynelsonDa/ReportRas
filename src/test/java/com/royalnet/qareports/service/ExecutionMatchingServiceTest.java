@@ -52,7 +52,7 @@ class ExecutionMatchingServiceTest {
 
     private User crearUsuario(String username) {
         return userRepository.save(User.builder().username(username).email(username + "@royalnet.com")
-                .password("hash").fullName("QA " + username).role(UserRole.QA_ANALYST).active(true).build());
+                .password("hash").fullName("QA " + username).role(UserRole.QA).active(true).build());
     }
 
     private RunRequest run(String repoUrl, String runId) {

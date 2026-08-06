@@ -46,7 +46,7 @@ class JwtAuthFilterTest {
     @Test
     void unTokenDeUsuarioActivoDaAcceso() throws Exception {
         mvc.perform(get("/api/runs/stats")
-                        .header("Authorization", "Bearer " + tokenDe("activo-jwt", UserRole.QA_LEAD, true)))
+                        .header("Authorization", "Bearer " + tokenDe("activo-jwt", UserRole.INFRA, true)))
            .andExpect(status().isOk());
     }
 
@@ -61,13 +61,13 @@ class JwtAuthFilterTest {
         // SecurityConfig. El código exacto importa porque el panel vuelve al
         // login solo con 401; con 403 la sesión muerta se quedaba pegada.
         mvc.perform(get("/api/runs/stats")
-                        .header("Authorization", "Bearer " + tokenDe("baja-jwt", UserRole.QA_LEAD, false)))
+                        .header("Authorization", "Bearer " + tokenDe("baja-jwt", UserRole.QA, false)))
            .andExpect(status().isUnauthorized());
     }
 
     // El motivo de todo el rol INFRA: una sola cuenta que entra al panel y además
     // ingiere corridas de RunQA. QaUserDetailsServiceTest prueba que el principal
-    // recibe las cuatro autoridades y SecurityRulesTest prueba que las reglas
+    // recibe las dos autoridades y SecurityRulesTest prueba que las reglas
     // admiten a quien ya las tiene, pero ninguno maneja un JWT real de punta a
     // punta: si la expansión de la jerarquía se rompiera, los dos seguirían en
     // verde. Este cierra esa costura.
@@ -80,7 +80,7 @@ class JwtAuthFilterTest {
         mvc.perform(get("/api/runs/stats").header("Authorization", "Bearer " + token))
            .andExpect(status().isOk());
         // Con "{}" el cuerpo es inválido: el 400 confirma que INFRA atravesó la
-        // autorización de la ingesta —que pide QA_LEAD o QA_ANALYST— y llegó al
+        // autorización de la ingesta —que pide QA— y llegó al
         // controlador.
         mvc.perform(post("/api/runs").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))

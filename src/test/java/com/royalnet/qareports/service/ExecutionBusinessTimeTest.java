@@ -116,7 +116,7 @@ class ExecutionBusinessTimeTest {
 
     private User usuario(String username) {
         return users.save(User.builder().username(username).email(username + "@royalnet.com")
-                .password("hash").fullName("QA negocio").role(UserRole.QA_ANALYST).active(true).build());
+                .password("hash").fullName("QA negocio").role(UserRole.QA).active(true).build());
     }
 
     private Project proyecto(String repoUrl) {

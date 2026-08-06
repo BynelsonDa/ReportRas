@@ -47,7 +47,7 @@ public class UserController {
                 .email(req.getEmail())
                 .password(passwordEncoder.encode(req.getPassword()))
                 .fullName(req.getFullName())
-                .role(req.getRole() != null ? req.getRole() : UserRole.QA_ANALYST)
+                .role(req.getRole() != null ? req.getRole() : UserRole.QA)
                 .build();
 
         return ResponseEntity.ok(ApiResponse.ok("Usuario creado correctamente",

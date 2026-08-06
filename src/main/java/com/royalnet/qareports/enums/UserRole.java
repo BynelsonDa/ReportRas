@@ -15,12 +15,10 @@ import java.util.Set;
  */
 public enum UserRole {
     INFRA,
-    QA_LEAD,
-    QA_ANALYST,
-    VIEWER;
+    QA;
 
     /** Este rol más todos los que hereda. */
     public Set<UserRole> impliedRoles() {
-        return Collections.unmodifiableSet(EnumSet.range(this, VIEWER));
+        return Collections.unmodifiableSet(EnumSet.range(this, QA));
     }
 }

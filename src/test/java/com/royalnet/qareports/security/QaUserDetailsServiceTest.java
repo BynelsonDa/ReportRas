@@ -35,23 +35,22 @@ class QaUserDetailsServiceTest {
     }
 
     @Test
-    void elUsuarioInfraRecibeLasAuthoritiesDeTodaLaJerarquia() {
+    void elUsuarioInfraRecibeLasAuthoritiesDeInfraYQa() {
         sembrar("infra-authorities", UserRole.INFRA);
 
         UserDetails detalles = userDetailsService.loadUserByUsername("infra-authorities");
 
         assertThat(detalles.getAuthorities()).extracting(GrantedAuthority::getAuthority)
-                .containsExactlyInAnyOrder("ROLE_INFRA", "ROLE_QA_LEAD",
-                                           "ROLE_QA_ANALYST", "ROLE_VIEWER");
+                .containsExactlyInAnyOrder("ROLE_INFRA", "ROLE_QA");
     }
 
     @Test
-    void elAnalistaNoRecibeAuthoritiesDeLead() {
-        sembrar("analista-authorities", UserRole.QA_ANALYST);
+    void elQaSoloRecibeSuPropiaAuthority() {
+        sembrar("qa-authorities", UserRole.QA);
 
-        UserDetails detalles = userDetailsService.loadUserByUsername("analista-authorities");
+        UserDetails detalles = userDetailsService.loadUserByUsername("qa-authorities");
 
         assertThat(detalles.getAuthorities()).extracting(GrantedAuthority::getAuthority)
-                .containsExactlyInAnyOrder("ROLE_QA_ANALYST", "ROLE_VIEWER");
+                .containsExactly("ROLE_QA");
     }
 }

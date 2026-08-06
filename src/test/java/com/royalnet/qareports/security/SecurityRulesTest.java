@@ -41,26 +41,18 @@ class SecurityRulesTest {
     // no lo cambió. La distinción es la que le permite al panel separar "volvé a
     // entrar" de "no tenés permiso".
     @Test
-    @WithMockUser(username = "ana", roles = {"QA_ANALYST", "VIEWER"})
-    void unAnalistaNoPuedeGestionarUsuarios() throws Exception {
+    @WithMockUser(username = "ana", roles = "QA")
+    void unQaNoPuedeGestionarUsuarios() throws Exception {
         mvc.perform(get("/api/users")).andExpect(status().isForbidden());
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))
            .andExpect(status().isForbidden());
     }
 
-    // Cambio deliberado de permisos: el QA_LEAD podía crear usuarios vía
-    // /api/auth/register y ahora no. La gestión de usuarios es solo de INFRA.
-    @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD", "QA_ANALYST", "VIEWER"})
-    void elLeadYaNoPuedeGestionarUsuarios() throws Exception {
-        mvc.perform(get("/api/users")).andExpect(status().isForbidden());
-    }
-
-    // @WithMockUser no pasa por QaUserDetailsService, así que no expande la
-    // jerarquía: hay que listar los cuatro roles a mano. Un JWT real sí la expande
+    // @WithMockUser no pasa por QaUserDetailsService, así que no expande los
+    // roles implícitos: hay que listar ambos a mano. Un JWT real sí los expande
     // (lo cubre QaUserDetailsServiceTest).
     @Test
-    @WithMockUser(username = "infra", roles = {"INFRA", "QA_LEAD", "QA_ANALYST", "VIEWER"})
+    @WithMockUser(username = "infra", roles = {"INFRA", "QA"})
     void infraGestionaUsuariosYTambienIngiereCorridasDeRunQa() throws Exception {
         mvc.perform(get("/api/users")).andExpect(status().isOk());
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(NUEVO_USUARIO))

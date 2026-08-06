@@ -50,8 +50,8 @@ class NotificationServiceTest {
 
     @Test
     void marcarLeidaSoloAfectaALasPropias() {
-        User pepito = crearUsuario("pepito-n1", UserRole.QA_ANALYST);
-        User otro = crearUsuario("otro-n1", UserRole.QA_ANALYST);
+        User pepito = crearUsuario("pepito-n1", UserRole.QA);
+        User otro = crearUsuario("otro-n1", UserRole.QA);
 
         ExecutionOccurrence occ = crearOcurrencia(pepito, pepito);
         notificationService.notifyDueToday(occ);
@@ -72,8 +72,8 @@ class NotificationServiceTest {
 
     @Test
     void notifyOverdueAvisaAlAsignadoYAQuienCreoElSchedule() {
-        User creador = crearUsuario("lider-n1", UserRole.QA_LEAD);
-        User asignado = crearUsuario("qa-n1", UserRole.QA_ANALYST);
+        User creador = crearUsuario("infra-n1", UserRole.INFRA);
+        User asignado = crearUsuario("qa-n1", UserRole.QA);
 
         ExecutionOccurrence occ = crearOcurrencia(asignado, creador);
         occ.setStatus(OccurrenceStatus.OVERDUE);
@@ -82,12 +82,12 @@ class NotificationServiceTest {
         notificationService.notifyOverdue(occ);
 
         assertThat(notificationService.listMine("qa-n1", false)).hasSize(1);
-        assertThat(notificationService.listMine("lider-n1", false)).hasSize(1);
+        assertThat(notificationService.listMine("infra-n1", false)).hasSize(1);
     }
 
     @Test
     void notifyOverdueNoDuplicaCuandoElCreadorEsElMismoAsignado() {
-        User pepito = crearUsuario("pepito-n2", UserRole.QA_ANALYST);
+        User pepito = crearUsuario("pepito-n2", UserRole.QA);
 
         ExecutionOccurrence occ = crearOcurrencia(pepito, pepito);
         notificationService.notifyOverdue(occ);

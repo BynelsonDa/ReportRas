@@ -74,7 +74,7 @@ class RunControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD"})
+    @WithMockUser(username = "infra", roles = {"INFRA"})
     void elListadoDevuelveLasMasRecientesPrimeroYRespetaElContrato() throws Exception {
         mvc.perform(get("/api/runs"))
            .andExpect(status().isOk())
@@ -88,7 +88,7 @@ class RunControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD"})
+    @WithMockUser(username = "infra", roles = {"INFRA"})
     void elListadoNoTraeLosResultadosIndividuales() throws Exception {
         mvc.perform(get("/api/runs"))
            .andExpect(status().isOk())
@@ -96,7 +96,7 @@ class RunControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD"})
+    @WithMockUser(username = "infra", roles = {"INFRA"})
     void elSizeSeRecortaAlTope() throws Exception {
         mvc.perform(get("/api/runs").param("size", "5000"))
            .andExpect(status().isOk())
@@ -104,7 +104,7 @@ class RunControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD"})
+    @WithMockUser(username = "infra", roles = {"INFRA"})
     void elDetalleTraeLosResultadosYAceptaModuloNulo() throws Exception {
         mvc.perform(get("/api/runs/" + idCorridaConResultados))
            .andExpect(status().isOk())
@@ -116,14 +116,14 @@ class RunControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "lead", roles = {"QA_LEAD"})
+    @WithMockUser(username = "infra", roles = {"INFRA"})
     void unaCorridaInexistenteDevuelve404() throws Exception {
         mvc.perform(get("/api/runs/999999"))
            .andExpect(status().isNotFound());
     }
 
     @Test
-    @WithMockUser(username = "ana", roles = {"QA_ANALYST"})
+    @WithMockUser(username = "ana", roles = {"QA"})
     void unAnalistaNoPuedeLeerLasCorridas() throws Exception {
         mvc.perform(get("/api/runs")).andExpect(status().isForbidden());
         mvc.perform(get("/api/runs/1")).andExpect(status().isForbidden());

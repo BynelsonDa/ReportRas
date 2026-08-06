@@ -12,13 +12,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Lectura de corridas para el panel del líder. Solo QA_LEAD: los analistas
- * conservan permiso únicamente de ingesta.
+ * Lectura administrativa de corridas para el panel de infraestructura. El QA
+ * conserva permiso únicamente de ingesta.
  */
 @RestController
 @RequestMapping("/api/runs")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('QA_LEAD')")
+@PreAuthorize("hasRole('INFRA')")
 public class RunController {
 
     private final RunQueryService runQueryService;

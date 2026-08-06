@@ -52,28 +52,30 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                 // Ingesta desde los escritorios RunQA
-                .requestMatchers(HttpMethod.POST, "/api/runs").hasAnyRole("QA_LEAD", "QA_ANALYST")
-                .requestMatchers(HttpMethod.POST, "/api/sync/**").hasAnyRole("QA_LEAD", "QA_ANALYST")
+                .requestMatchers(HttpMethod.POST, "/api/runs").hasRole("QA")
+                .requestMatchers(HttpMethod.POST, "/api/sync/**").hasRole("QA")
                 // Gestión de usuarios: solo infraestructura. Cubre GET, POST y PATCH.
                 .requestMatchers("/api/users/**").hasRole("INFRA")
                 // Todos los autenticados pueden ver módulos
                 .requestMatchers(HttpMethod.GET, "/api/modules/**").authenticated()
-                // Crear/modificar módulos: QA_LEAD y QA_ANALYST
-                .requestMatchers(HttpMethod.POST, "/api/modules/**").hasAnyRole("QA_LEAD", "QA_ANALYST")
-                .requestMatchers(HttpMethod.PUT, "/api/modules/**").hasAnyRole("QA_LEAD", "QA_ANALYST")
-                .requestMatchers(HttpMethod.PATCH, "/api/modules/**").hasAnyRole("QA_LEAD", "QA_ANALYST")
-                // Eliminar módulos: solo QA_LEAD
-                .requestMatchers(HttpMethod.DELETE, "/api/modules/**").hasRole("QA_LEAD")
+                // Crear/modificar módulos: QA operativo
+                .requestMatchers(HttpMethod.POST, "/api/modules/**").hasRole("QA")
+                .requestMatchers(HttpMethod.PUT, "/api/modules/**").hasRole("QA")
+                .requestMatchers(HttpMethod.PATCH, "/api/modules/**").hasRole("QA")
+                // Eliminar módulos: solo infraestructura
+                .requestMatchers(HttpMethod.DELETE, "/api/modules/**").hasRole("INFRA")
                 // Archivos
-                .requestMatchers(HttpMethod.POST, "/api/modules/*/files").hasAnyRole("QA_LEAD", "QA_ANALYST")
-                .requestMatchers(HttpMethod.DELETE, "/api/modules/*/files/**").hasRole("QA_LEAD")
+                .requestMatchers(HttpMethod.POST, "/api/modules/*/files").hasRole("QA")
+                .requestMatchers(HttpMethod.DELETE, "/api/modules/*/files/**").hasRole("INFRA")
                 // Estadísticas: todos los autenticados
                 .requestMatchers("/api/stats/**").authenticated()
-                // Ejecuciones programadas: todos ven el calendario, solo QA_LEAD programa.
+                // Ejecuciones programadas: los catálogos y mutaciones son de Infra.
+                .requestMatchers(HttpMethod.GET, "/api/executions/projects").hasRole("INFRA")
+                .requestMatchers(HttpMethod.GET, "/api/executions/assignable-users").hasRole("INFRA")
                 .requestMatchers(HttpMethod.GET, "/api/executions/**").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/executions").hasRole("QA_LEAD")
-                .requestMatchers(HttpMethod.PUT, "/api/executions/**").hasRole("QA_LEAD")
-                .requestMatchers(HttpMethod.PATCH, "/api/executions/**").hasRole("QA_LEAD")
+                .requestMatchers(HttpMethod.POST, "/api/executions").hasRole("INFRA")
+                .requestMatchers(HttpMethod.PUT, "/api/executions/**").hasRole("INFRA")
+                .requestMatchers(HttpMethod.PATCH, "/api/executions/**").hasRole("INFRA")
                 // Notificaciones: cada quien administra las suyas.
                 .requestMatchers("/api/notifications/**").authenticated()
                 .anyRequest().authenticated()

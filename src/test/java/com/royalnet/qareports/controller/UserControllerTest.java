@@ -31,16 +31,16 @@ class UserControllerTest {
 
     private static final String NUEVO = """
         {"username":"carla","email":"carla@royalnet.com","password":"Password1!",
-         "fullName":"Carla QA","role":"QA_ANALYST"}
+         "fullName":"Carla QA"}
         """;
 
     @Test
     @WithMockUser(username = "admin", roles = {"INFRA"})
-    void crearUsuarioLoDevuelveSinLaContrasena() throws Exception {
+    void crearUsuarioSinRolLoDevuelveComoQaYSinLaContrasena() throws Exception {
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(NUEVO))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.data.username").value("carla"))
-           .andExpect(jsonPath("$.data.role").value("QA_ANALYST"))
+           .andExpect(jsonPath("$.data.role").value("QA"))
            .andExpect(jsonPath("$.data.active").value(true))
            .andExpect(jsonPath("$.data.password").doesNotExist());
     }
@@ -87,7 +87,7 @@ class UserControllerTest {
     void listarUsuariosNoExponeNingunaContrasena() throws Exception {
         userRepository.save(User.builder()
                 .username("listada").email("listada@royalnet.com").password("hash-secreto")
-                .fullName("Usuaria Listada").role(UserRole.VIEWER).build());
+                .fullName("Usuaria Listada").role(UserRole.QA).build());
 
         mvc.perform(get("/api/users"))
            .andExpect(status().isOk())
@@ -102,7 +102,7 @@ class UserControllerTest {
     void desactivarUnUsuarioLoDejaInactivo() throws Exception {
         User objetivo = userRepository.save(User.builder()
                 .username("a-dar-de-baja").email("baja@royalnet.com").password("hash")
-                .fullName("A Dar De Baja").role(UserRole.QA_ANALYST).build());
+                .fullName("A Dar De Baja").role(UserRole.QA).build());
 
         mvc.perform(patch("/api/users/" + objetivo.getId() + "/active")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
@@ -117,7 +117,7 @@ class UserControllerTest {
     void reactivarUnUsuarioLoVuelveAHabilitar() throws Exception {
         User objetivo = userRepository.save(User.builder()
                 .username("a-reactivar").email("reactivar@royalnet.com").password("hash")
-                .fullName("A Reactivar").role(UserRole.QA_ANALYST).active(false).build());
+                .fullName("A Reactivar").role(UserRole.QA).active(false).build());
 
         mvc.perform(patch("/api/users/" + objetivo.getId() + "/active")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"active\":true}"))
@@ -178,7 +178,7 @@ class UserControllerTest {
     void unCuerpoMalFormadoDaBadRequestYNoErrorInterno() throws Exception {
         User objetivo = userRepository.save(User.builder()
                 .username("cuerpo-roto").email("cuerpo-roto@royalnet.com").password("hash")
-                .fullName("Cuerpo Roto").role(UserRole.VIEWER).build());
+                .fullName("Cuerpo Roto").role(UserRole.QA).build());
 
         mvc.perform(patch("/api/users/" + objetivo.getId() + "/active")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"active\":\"no-booleano\"}"))
