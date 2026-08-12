@@ -34,7 +34,10 @@ app:
   timezone: ${APP_TIMEZONE:America/Bogota}
   jwt:
     secret: ${JWT_SECRET}
-    expiration-ms: 86400000   # 24 horas
+    # 30 días. Con 24 horas el QA volvía a iniciar sesión cada mañana: RunQA ya
+    # guarda el token cifrado entre arranques, pero vencía antes del siguiente
+    # turno. Configurable para poder acortarlo sin tocar código.
+    expiration-ms: ${JWT_EXPIRATION_MS:2592000000}
   admin:
     password: ${ADMIN_PASSWORD}
 
